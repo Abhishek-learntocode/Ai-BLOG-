@@ -1,4 +1,6 @@
+from typing import Optional
 from pydantic import BaseModel, Field
+from src.observability.execution_report import ExecutionReport
 
 
 class GenerateBlogRequest(BaseModel):
@@ -7,9 +9,10 @@ class GenerateBlogRequest(BaseModel):
 
 
 class GenerateBlogResponse(BaseModel):
-    """Response model for generated blog post."""
+    """Response model for generated blog post with optional ExecutionReport."""
     title: str = Field(description="Title of the generated blog post.")
     markdown: str = Field(description="Full Markdown content of the blog post.")
+    execution_report: Optional[ExecutionReport] = Field(default=None, description="Observability execution report containing metrics & timeline.")
 
 
 class HealthResponse(BaseModel):

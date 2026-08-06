@@ -1,8 +1,9 @@
 import streamlit as st
+from src.observability.dashboard import render_trace_dashboard
 
 
 def render_blog_viewer():
-    """Renders the generated blog post in Markdown format with download option."""
+    """Renders the generated blog post in Markdown format along with Version 9 Trace Analytics Dashboard."""
     if st.session_state.error:
         st.error(f"❌ Error: {st.session_state.error}")
         return
@@ -11,6 +12,13 @@ def render_blog_viewer():
         return
 
     st.markdown("---")
+
+    # Version 9 Observability Execution Trace Dashboard (if report present)
+    report = st.session_state.get("execution_report")
+    if report:
+        with st.expander("📊 Version 9 Hierarchical Execution Trace & Metrics", expanded=False):
+            render_trace_dashboard(report)
+
     st.subheader(f"Generated Blog: {st.session_state.blog_title or 'Untitled'}")
 
     # Download Button

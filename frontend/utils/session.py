@@ -11,6 +11,8 @@ def init_session_state() -> None:
         st.session_state.blog_markdown = None
     if "blog_title" not in st.session_state:
         st.session_state.blog_title = None
+    if "execution_report" not in st.session_state:
+        st.session_state.execution_report = None
     if "error" not in st.session_state:
         st.session_state.error = None
 
@@ -19,4 +21,5 @@ def reset_blog_state() -> None:
     """Resets blog generation state."""
     st.session_state.blog_markdown = None
     st.session_state.blog_title = None
+    st.session_state.execution_report = None
     st.session_state.error = None

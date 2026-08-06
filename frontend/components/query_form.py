@@ -10,7 +10,7 @@ def render_query_form():
     with st.form("blog_query_form"):
         query_input = st.text_input(
             "Enter Blog Topic or Query",
-            placeholder="e.g. Autonomous Multi-Agent AI Systems and LangGraph in 2026",
+            placeholder="e.g. Observability in Autonomous AI Agent Pipelines in 2026",
             help="Provide a topic or question to research and generate a comprehensive blog post."
         )
         submit_button = st.form_submit_button("🚀 Generate Blog", use_container_width=True)
@@ -30,6 +30,7 @@ def render_query_form():
             response_data = service.generate_blog(st.session_state.query)
             st.session_state.blog_title = response_data.get("title", st.session_state.query)
             st.session_state.blog_markdown = response_data.get("markdown", "")
+            st.session_state.execution_report = response_data.get("execution_report", None)
         except Exception as exc:
             st.session_state.error = f"Failed to generate blog post: {str(exc)}"
         finally:
