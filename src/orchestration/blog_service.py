@@ -1,18 +1,19 @@
 import datetime
 from pathlib import Path
-from typing import Tuple, Optional
+from typing import Optional
 from src.config import Config
 from src.state.blog_state import BlogState
 from src.research.research_engine import ResearchEngine
 from src.planner.blog_planner import BlogPlanner
 from src.writer.blog_writer import BlogWriter
 from src.assembler.markdown_assembler import MarkdownAssembler
+from src.api.schemas import GenerateBlogRequest, GenerateBlogResponse
 
 
-class BlogGenerator:
-    """V5 State-Driven BlogGenerator Pipeline:
+class BlogService:
+    """BlogService owns and executes the pipeline orchestration.
     
-    Initialize BlogState -> ResearchEngine -> BlogPlanner -> BlogWriter -> MarkdownAssembler
+    Pipeline: Initialize BlogState -> ResearchEngine -> BlogPlanner -> BlogWriter -> MarkdownAssembler
     """
 
     def __init__(
@@ -27,12 +28,12 @@ class BlogGenerator:
         self.writer = writer or BlogWriter()
         self.assembler = assembler or MarkdownAssembler()
 
-    def generate_blog(self, query: str) -> Tuple[BlogState, str]:
-        """Runs the state-driven pipeline for query and returns (final_state, markdown_content)."""
-        if not query or not query.strip():
-            raise ValueError("User query cannot be empty.")
+    def generate_blog(self, request: GenerateBlogRequest) -> GenerateBlogResponse:
+        """Executes full blog generation pipeline and returns GenerateBlogResponse."""
+        if not request or not request.query or not request.query.strip():
+            raise ValueError("GenerateBlogRequest query cannot be empty.")
 
-        clean_query = query.strip()
+        clean_query = request.query.strip()
 
         # Step 1: Initialize BlogState
         state = BlogState(query=clean_query)
@@ -49,9 +50,17 @@ class BlogGenerator:
         # Step 5: MarkdownAssembler
         markdown_content = self.assembler.assemble(state)
 
-        return state, markdown_content
+        # Save blog output file
+        self.save_blog_file(clean_query, markdown_content)
 
-    def save_blog(self, query: str, content: str) -> Path:
+        title = state.blueprint.title if state.blueprint else clean_query
+
+        return GenerateBlogResponse(
+            title=title,
+            markdown=markdown_content
+        )
+
+    def save_blog_file(self, query: str, content: str) -> Path:
         """Saves Markdown output to timestamped file in output/ directory."""
         Config.ensure_directories()
 
