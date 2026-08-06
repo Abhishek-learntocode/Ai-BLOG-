@@ -1,37 +1,36 @@
 import datetime
 from pathlib import Path
-from typing import Tuple
+from typing import Tuple, Optional
 from src.config import Config
-from src.blueprint import BlogBlueprint
-from src.planner import BlogPlanner
-from src.writer import BlogWriter
+from src.blog_models import BlogBlueprint
+from src.blog_planner import BlogPlanner
+from src.blog_writer import BlogWriter
 
 
 class BlogGenerator:
-    """Task 4: Wires the V2 Linear Pipeline:
-    
-    Query -> BlogPlanner -> BlogBlueprint -> BlogWriter -> Markdown Blog
-    """
+    """BlogGenerator coordinates the pipeline execution using BlogPlanner and BlogWriter."""
 
-    def __init__(self, planner: BlogPlanner = None, writer: BlogWriter = None):
+    def __init__(self, planner: Optional[BlogPlanner] = None, writer: Optional[BlogWriter] = None):
         self.planner = planner or BlogPlanner()
         self.writer = writer or BlogWriter()
 
     def generate_blog(self, query: str) -> Tuple[BlogBlueprint, str]:
-        """Runs the linear pipeline for the query and returns (blueprint, markdown_content)."""
+        """Runs the linear pipeline: Query -> BlogPlanner -> BlogBlueprint -> BlogWriter -> Markdown."""
         if not query or not query.strip():
             raise ValueError("User query cannot be empty.")
 
-        # Stage 1: Planning
-        blueprint = self.planner.plan(query.strip())
+        clean_query = query.strip()
 
-        # Stage 2: Writing
-        markdown_content = self.writer.write(blueprint)
+        # Step 1: Execute Planner
+        blueprint: BlogBlueprint = self.planner.plan(clean_query)
+
+        # Step 2: Execute Writer
+        markdown_content: str = self.writer.write(clean_query, blueprint)
 
         return blueprint, markdown_content
 
     def save_blog(self, query: str, content: str) -> Path:
-        """Saves generated blog content into output/ directory with timestamped filename."""
+        """Saves Markdown output to timestamped file in output/ directory."""
         Config.ensure_directories()
 
         slug = "".join([c if c.isalnum() else "_" for c in query.lower()]).strip("_")[:30]

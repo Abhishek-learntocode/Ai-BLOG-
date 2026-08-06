@@ -5,7 +5,7 @@ from src.blog_generator import BlogGenerator
 
 
 def parse_args():
-    parser = argparse.ArgumentParser(description="AI Blog Agent - V2 Linear Pipeline Scope")
+    parser = argparse.ArgumentParser(description="AI Blog Agent - Version 3 (LangChain)")
     parser.add_argument(
         "query",
         nargs="?",
@@ -26,20 +26,20 @@ def main():
 
     query = args.query
     if not query:
-        print("=== AI Blog Agent (V2 Linear Pipeline Scope) ===")
+        print("=== AI Blog Agent (V3 LangChain Pipeline) ===")
         query = input("Enter your blog query/topic: ").strip()
 
     if not query:
         print("Error: No query provided. Exiting.")
         sys.exit(1)
 
-    print(f"\n[+] Initializing V2 Linear Pipeline for model: '{args.model}'...")
+    print(f"\n[+] Initializing V3 LangChain Pipeline (model: '{args.model}')...")
     print(f"[+] Query: '{query}'")
 
     try:
         generator = BlogGenerator()
 
-        print("\n[Stage 1/2] BlogPlanner: Generating BlogBlueprint...")
+        print("\n[Stage 1/2] BlogPlanner: Generating BlogBlueprint via ChatOllama with structured output...")
         blueprint, blog_content = generator.generate_blog(query)
 
         print("\n" + "=" * 60)
@@ -47,7 +47,7 @@ def main():
         print("=" * 60)
         print(f"Title: {blueprint.title}")
         print(f"Target Audience: {blueprint.audience}")
-        print(f"Estimated Reading Time: {blueprint.reading_time}")
+        print(f"Estimated Reading Time: {blueprint.estimated_read_time}")
         print(f"Planned Sections Count: {len(blueprint.sections)}")
         for idx, sec in enumerate(blueprint.sections, 1):
             print(f"  {idx}. {sec.heading}")
