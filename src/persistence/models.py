@@ -30,6 +30,7 @@ class DocumentEntity(Base):
     id = Column(String, primary_key=True, index=True)
     workspace_id = Column(String, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=True, index=True)
     type = Column(String, nullable=False, default="BLOG")
+    sections_json = Column(Text, nullable=True)
     blog_state_json = Column(Text, nullable=True)
     rendered_markdown = Column(Text, nullable=False, default="")
     created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)

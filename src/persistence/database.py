@@ -17,3 +17,16 @@ def init_db() -> None:
     # Import ORM models so they are registered with Base.metadata
     import src.persistence.models  # noqa: F401
     Base.metadata.create_all(bind=engine)
+
+    # Lightweight SQLite schema auto-migration for V11 column updates
+    try:
+        from sqlalchemy import inspect, text
+        inspector = inspect(engine)
+        if inspector.has_table("documents"):
+            columns = [c["name"] for c in inspector.get_columns("documents")]
+            if "sections_json" not in columns:
+                with engine.connect() as conn:
+                    conn.execute(text("ALTER TABLE documents ADD COLUMN sections_json TEXT"))
+                    conn.commit()
+    except Exception:
+        pass

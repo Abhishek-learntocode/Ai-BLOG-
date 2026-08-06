@@ -41,3 +41,11 @@ class FrontendWorkspaceService:
             }
         }
         return self.api_client.post(f"/api/v1/workspaces/{workspace_id}/generate", json_data=payload)
+
+    def edit_section(self, workspace_id: str, section_id: str, operation: str = "IMPROVE", instruction: Optional[str] = None) -> Dict[str, Any]:
+        """Calls POST /api/v1/workspaces/{workspace_id}/sections/{section_id}/edit."""
+        payload = {
+            "operation": operation,
+            "instruction": instruction
+        }
+        return self.api_client.post(f"/api/v1/workspaces/{workspace_id}/sections/{section_id}/edit", json_data=payload)

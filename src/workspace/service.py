@@ -1,7 +1,7 @@
 import logging
 from datetime import datetime, timezone
 from typing import List, Optional
-from src.workspace.models import Workspace, WorkspaceStatus, Document, DocumentType
+from src.workspace.models import Workspace, WorkspaceStatus, Document, DocumentType, Section
 from src.workspace.repository import WorkspaceRepository
 from src.orchestration.blog_service import BlogService
 from src.api.schemas import GenerateBlogRequest
@@ -61,9 +61,22 @@ class WorkspaceService:
                 else request.query.strip()
             )
 
+            sections: List[Section] = []
+            if blog_state.blueprint and blog_state.blueprint.sections:
+                for idx, sec in enumerate(blog_state.blueprint.sections, 1):
+                    sections.append(
+                        Section(
+                            id=sec.id or f"section-{idx}",
+                            title=sec.heading,
+                            content=sec.generated_content,
+                            order=idx
+                        )
+                    )
+
             document = Document(
                 workspace_id=workspace.id,
                 type=DocumentType.BLOG,
+                sections=sections,
                 state=blog_state,
                 rendered_content=markdown_content,
                 generated_at=datetime.now(timezone.utc),

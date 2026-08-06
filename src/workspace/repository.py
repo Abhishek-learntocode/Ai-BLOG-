@@ -4,7 +4,7 @@ from typing import List, Optional
 from sqlalchemy.orm import Session
 from src.persistence.session import SessionLocal
 from src.persistence.models import WorkspaceEntity, DocumentEntity
-from src.workspace.models import Workspace, WorkspaceStatus, Document, DocumentType
+from src.workspace.models import Workspace, WorkspaceStatus, Document, DocumentType, Section
 from src.state.blog_state import BlogState
 
 logger = logging.getLogger(__name__)
@@ -17,7 +17,7 @@ class WorkspaceRepository:
         self.session_factory = session_factory
 
     def _entity_to_domain(self, entity: WorkspaceEntity) -> Workspace:
-        """Converts ORM WorkspaceEntity to domain Workspace model, strongly parsing BlogState."""
+        """Converts ORM WorkspaceEntity to domain Workspace model, strongly parsing BlogState and Sections."""
         doc_domain: Optional[Document] = None
 
         # Find active document or latest document associated with workspace
@@ -37,10 +37,32 @@ class WorkspaceRepository:
                 except Exception as exc:
                     logger.error(f"Failed to deserialize BlogState JSON for document '{doc_entity.id}': {exc}")
 
+            sections: List[Section] = []
+            if doc_entity.sections_json and doc_entity.sections_json.strip():
+                try:
+                    import json
+                    sec_list = json.loads(doc_entity.sections_json)
+                    sections = [Section.model_validate(s) for s in sec_list]
+                except Exception as exc:
+                    logger.error(f"Failed to deserialize sections_json for document '{doc_entity.id}': {exc}")
+
+            # Fallback to blueprint sections if sections is empty
+            if not sections and blog_state and blog_state.blueprint:
+                for idx, sec in enumerate(blog_state.blueprint.sections, 1):
+                    sections.append(
+                        Section(
+                            id=sec.id or f"section-{idx}",
+                            title=sec.heading,
+                            content=sec.generated_content,
+                            order=idx
+                        )
+                    )
+
             doc_domain = Document(
                 id=doc_entity.id,
                 workspace_id=doc_entity.workspace_id,
                 type=DocumentType(doc_entity.type) if doc_entity.type else DocumentType.BLOG,
+                sections=sections,
                 state=blog_state,
                 rendered_content=doc_entity.rendered_markdown or "",
                 generated_at=doc_entity.created_at,
@@ -61,6 +83,7 @@ class WorkspaceRepository:
         """Persists a new Workspace in SQLite database."""
         session: Session = self.session_factory()
         try:
+            import json
             entity = WorkspaceEntity(
                 id=workspace.id,
                 title=workspace.title,
@@ -77,10 +100,16 @@ class WorkspaceRepository:
                     if workspace.document.state
                     else None
                 )
+                sections_json = (
+                    json.dumps([s.model_dump(mode="json") for s in workspace.document.sections])
+                    if workspace.document.sections
+                    else None
+                )
                 doc_entity = DocumentEntity(
                     id=workspace.document.id,
                     workspace_id=workspace.id,
                     type=workspace.document.type.value if isinstance(workspace.document.type, DocumentType) else str(workspace.document.type),
+                    sections_json=sections_json,
                     blog_state_json=doc_state_json,
                     rendered_markdown=workspace.document.rendered_content or "",
                     created_at=workspace.document.generated_at,
@@ -123,6 +152,7 @@ class WorkspaceRepository:
         """Updates an existing Workspace and its document entity in SQLite database."""
         session: Session = self.session_factory()
         try:
+            import json
             entity = session.query(WorkspaceEntity).filter(WorkspaceEntity.id == workspace.id).first()
             if not entity:
                 raise KeyError(f"Workspace '{workspace.id}' not found in database.")
@@ -138,8 +168,14 @@ class WorkspaceRepository:
                     if workspace.document.state
                     else None
                 )
+                sections_json = (
+                    json.dumps([s.model_dump(mode="json") for s in workspace.document.sections])
+                    if workspace.document.sections
+                    else None
+                )
 
                 if doc_entity:
+                    doc_entity.sections_json = sections_json
                     doc_entity.blog_state_json = doc_state_json
                     doc_entity.rendered_markdown = workspace.document.rendered_content or ""
                     doc_entity.updated_at = datetime.now(timezone.utc)
@@ -148,6 +184,7 @@ class WorkspaceRepository:
                         id=workspace.document.id,
                         workspace_id=workspace.id,
                         type=workspace.document.type.value if isinstance(workspace.document.type, DocumentType) else str(workspace.document.type),
+                        sections_json=sections_json,
                         blog_state_json=doc_state_json,
                         rendered_markdown=workspace.document.rendered_content or "",
                         created_at=workspace.document.generated_at,
