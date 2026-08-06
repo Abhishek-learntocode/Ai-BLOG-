@@ -5,7 +5,7 @@ from src.blog_generator import BlogGenerator
 
 
 def parse_args():
-    parser = argparse.ArgumentParser(description="AI Blog Agent - Version 4 (Online Research)")
+    parser = argparse.ArgumentParser(description="AI Blog Agent - Version 5 (State-Driven Pipeline)")
     parser.add_argument(
         "query",
         nargs="?",
@@ -26,52 +26,63 @@ def main():
 
     query = args.query
     if not query:
-        print("=== AI Blog Agent (V4 Online Research Pipeline) ===")
+        print("=== AI Blog Agent (V5 State-Driven Pipeline) ===")
         query = input("Enter your blog query/topic: ").strip()
 
     if not query:
         print("Error: No query provided. Exiting.")
         sys.exit(1)
 
-    print(f"\n[+] Initializing V4 Pipeline (model: '{args.model}')...")
+    print(f"\n[+] Initializing V5 State-Driven Pipeline (model: '{args.model}')...")
     print(f"[+] Query: '{query}'")
 
     try:
         generator = BlogGenerator()
 
-        print("\n[Stage 1/3] Research Engine: Gathering knowledge from DuckDuckGo, Wikipedia, & Arxiv...")
-        research_context, blueprint, blog_content = generator.generate_blog(query)
+        print("\n[Stage 1/4] Research Engine: Enriching BlogState with external research...")
+        state, blog_content = generator.generate_blog(query)
 
         print("\n" + "=" * 60)
-        print("STAGE 1 OUTPUT: RESEARCH CONTEXT SUMMARY")
+        print("STAGE 1 OUTPUT: BlogState.research_context SUMMARY")
         print("=" * 60)
-        print(f"Retrieved Research Results Count: {len(research_context.results)}")
-        for idx, res in enumerate(research_context.results, 1):
-            print(f"  {idx}. [{res.provider}] {res.title} ({res.url[:45]}...)")
+        res_count = len(state.research_context.results) if state.research_context else 0
+        print(f"Retrieved Research Results Count: {res_count}")
+        if state.research_context:
+            for idx, res in enumerate(state.research_context.results, 1):
+                print(f"  {idx}. [{res.provider}] {res.title} ({res.url[:40]}...)")
 
-        print("\n[Stage 2/3] BlogPlanner: Constructing BlogBlueprint using Research Context...")
+        print("\n[Stage 2/4] BlogPlanner: Enriching BlogState with BlogBlueprint...")
         print("\n" + "=" * 60)
-        print("STAGE 2 OUTPUT: GENERATED BLOG BLUEPRINT")
+        print("STAGE 2 OUTPUT: BlogState.blueprint SUMMARY")
         print("=" * 60)
+        blueprint = state.blueprint
         print(f"Title: {blueprint.title}")
         print(f"Target Audience: {blueprint.audience}")
         print(f"Estimated Reading Time: {blueprint.estimated_read_time}")
         print(f"Planned Sections Count: {len(blueprint.sections)}")
         for idx, sec in enumerate(blueprint.sections, 1):
-            print(f"  {idx}. {sec.heading}")
+            print(f"  {idx}. [{sec.id}] {sec.heading} (Status: {sec.status.value})")
 
-        print("\n[Stage 3/3] BlogWriter: Synthesizing Research & Blueprint into Markdown...")
+        print("\n[Stage 3/4] BlogWriter: Generating section content section-by-section...")
+        print("\n" + "=" * 60)
+        print("STAGE 3 OUTPUT: SECTION GENERATION STATUS")
+        print("=" * 60)
+        for idx, sec in enumerate(blueprint.sections, 1):
+            char_count = len(sec.generated_content)
+            print(f"  {idx}. [{sec.id}] {sec.heading} -> Status: {sec.status.value} ({char_count} chars)")
+
+        print("\n[Stage 4/4] MarkdownAssembler: Assembling BlogState into final Markdown...")
         saved_file = generator.save_blog(query, blog_content)
 
         print("\n" + "=" * 60)
-        print("STAGE 3 OUTPUT: FINAL GENERATED MARKDOWN BLOG")
+        print("FINAL ASSEMBLED MARKDOWN BLOG")
         print("=" * 60)
         print(blog_content)
         print("=" * 60)
-        print(f"\n[SUCCESS] V4 Pipeline complete! Blog saved to: {saved_file}")
+        print(f"\n[SUCCESS] V5 Pipeline complete! Blog saved to: {saved_file}")
 
     except Exception as err:
-        print(f"\n[ERROR] V4 Pipeline execution failed: {err}")
+        print(f"\n[ERROR] V5 Pipeline execution failed: {err}")
         sys.exit(1)
 
 

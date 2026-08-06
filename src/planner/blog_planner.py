@@ -1,0 +1,44 @@
+from typing import Optional
+from langchain_ollama import ChatOllama
+from src.config import Config
+from src.state.blog_state import BlogState
+from src.blog_models import BlogBlueprint, SectionStatus
+from src.prompts.planner_prompt import planner_prompt
+
+
+class BlogPlanner:
+    """V5 BlogPlanner component accepting BlogState and populating state.blueprint."""
+
+    def __init__(self, model_name: str = Config.MODEL_NAME, base_url: str = Config.OLLAMA_BASE_URL):
+        self.llm = ChatOllama(
+            model=model_name,
+            base_url=base_url,
+            temperature=0.7
+        )
+        self.structured_llm = self.llm.with_structured_output(BlogBlueprint)
+        self.chain = planner_prompt | self.structured_llm
+
+    def plan(self, state: BlogState) -> BlogState:
+        """Generates BlogBlueprint using state.query and state.research_context, populating state.blueprint."""
+        if not state or not state.query:
+            raise ValueError("BlogState query cannot be empty.")
+
+        research_summary = (
+            state.research_context.format_summary()
+            if state.research_context
+            else "No research context provided."
+        )
+
+        blueprint: BlogBlueprint = self.chain.invoke({
+            "query": state.query.strip(),
+            "research_summary": research_summary
+        })
+
+        # Ensure section ids and PENDING status
+        for idx, sec in enumerate(blueprint.sections, 1):
+            if not sec.id:
+                sec.id = f"section-{idx}"
+            sec.status = SectionStatus.PENDING
+
+        state.blueprint = blueprint
+        return state

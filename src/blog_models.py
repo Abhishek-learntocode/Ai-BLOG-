@@ -1,12 +1,25 @@
-from typing import List
+from enum import Enum
+from typing import List, Optional
 from pydantic import BaseModel, Field
 
 
+class SectionStatus(str, Enum):
+    """Status lifecycle for a blog section."""
+    PENDING = "PENDING"
+    WRITING = "WRITING"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
+
+
 class Section(BaseModel):
-    """Represents a single section of the blog."""
+    """Represents a single section in the blog blueprint."""
+    id: str = Field(description="Unique identifier for the section (e.g. section-1).")
     heading: str = Field(description="Heading/title of the section.")
     objective: str = Field(description="Objective explaining what this section covers.")
     key_points: List[str] = Field(default_factory=list, description="Key points to cover in this section.")
+    estimated_word_count: int = Field(default=300, description="Estimated target word count.")
+    generated_content: str = Field(default="", description="Generated section text content.")
+    status: SectionStatus = Field(default=SectionStatus.PENDING, description="Current execution status of the section.")
 
 
 class BlogBlueprint(BaseModel):
