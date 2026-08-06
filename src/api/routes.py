@@ -7,12 +7,14 @@ router = APIRouter()
 
 
 @router.get("/health", response_model=HealthResponse, tags=["Health"])
+@router.get("/api/v1/health", response_model=HealthResponse, tags=["Health"])
 def health_check() -> HealthResponse:
     """Returns the API health status."""
     return HealthResponse(status="healthy")
 
 
 @router.post("/blogs", response_model=GenerateBlogResponse, status_code=status.HTTP_201_CREATED, tags=["Blogs"])
+@router.post("/api/v1/blogs", response_model=GenerateBlogResponse, status_code=status.HTTP_201_CREATED, tags=["Blogs"])
 def create_blog(
     request: GenerateBlogRequest,
     service: BlogService = Depends(get_blog_service)
