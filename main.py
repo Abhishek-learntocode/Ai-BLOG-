@@ -2,11 +2,12 @@ import uvicorn
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from src.api.routes import router
+from src.workspace.router import router as workspace_router
 
 app = FastAPI(
     title="AI Blog Agent API",
-    description="REST API exposing V8 AI Blog Generation Pipeline with Configurable Preferences and Streamlit Frontend support",
-    version="8.0.0"
+    description="REST API exposing V9 Workspace Domain and AI Blog Generation Pipeline with Streamlit Frontend support",
+    version="9.0.0"
 )
 
 # Enable CORS for external clients (e.g. Streamlit frontend)
@@ -19,6 +20,7 @@ app.add_middleware(
 )
 
 app.include_router(router)
+app.include_router(workspace_router)
 
 if __name__ == "__main__":
     print("Starting AI Blog Agent REST API server at http://127.0.0.1:8000...")

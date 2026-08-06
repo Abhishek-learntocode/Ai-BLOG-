@@ -1,0 +1,43 @@
+from typing import List, Optional, Dict, Any
+from frontend.services.api_client import APIClient
+
+
+class FrontendWorkspaceService:
+    """Service layer in frontend managing workspace REST API calls."""
+
+    def __init__(self, api_client: Optional[APIClient] = None):
+        self.api_client = api_client or APIClient()
+
+    def list_workspaces(self) -> List[Dict[str, Any]]:
+        """Calls GET /api/v1/workspaces."""
+        return self.api_client.get("/api/v1/workspaces")
+
+    def create_workspace(self, title: Optional[str] = None) -> Dict[str, Any]:
+        """Calls POST /api/v1/workspaces."""
+        payload = {"title": title} if title else {}
+        return self.api_client.post("/api/v1/workspaces", json_data=payload)
+
+    def get_workspace(self, workspace_id: str) -> Dict[str, Any]:
+        """Calls GET /api/v1/workspaces/{workspace_id}."""
+        return self.api_client.get(f"/api/v1/workspaces/{workspace_id}")
+
+    def delete_workspace(self, workspace_id: str) -> Dict[str, Any]:
+        """Calls DELETE /api/v1/workspaces/{workspace_id}."""
+        return self.api_client.delete(f"/api/v1/workspaces/{workspace_id}")
+
+    def generate_blog(self, workspace_id: str, query: str, config: Optional[dict] = None) -> Dict[str, Any]:
+        """Calls POST /api/v1/workspaces/{workspace_id}/generate."""
+        if not query or not query.strip():
+            raise ValueError("Query topic cannot be empty.")
+
+        payload = {
+            "query": query.strip(),
+            "config": config or {
+                "tone": "Professional",
+                "word_count": 2000,
+                "target_audience": "Software Engineers",
+                "language": "English",
+                "format": "Markdown"
+            }
+        }
+        return self.api_client.post(f"/api/v1/workspaces/{workspace_id}/generate", json_data=payload)

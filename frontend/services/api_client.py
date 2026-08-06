@@ -22,6 +22,17 @@ class APIClient:
         res.raise_for_status()
         return res.json()
 
+    def get(self, endpoint: str) -> dict:
+        """Sends HTTP GET request to specified endpoint."""
+        url = f"{self.base_url}{endpoint}"
+        if self.custom_client:
+            res = self.custom_client.get(url)
+        else:
+            with httpx.Client(timeout=10.0) as client:
+                res = client.get(url)
+        res.raise_for_status()
+        return res.json()
+
     def post(self, endpoint: str, json_data: dict) -> dict:
         """Sends HTTP POST request to specified endpoint."""
         url = f"{self.base_url}{endpoint}"
@@ -30,5 +41,16 @@ class APIClient:
         else:
             with httpx.Client(timeout=self.timeout) as client:
                 res = client.post(url, json=json_data)
+        res.raise_for_status()
+        return res.json()
+
+    def delete(self, endpoint: str) -> dict:
+        """Sends HTTP DELETE request to specified endpoint."""
+        url = f"{self.base_url}{endpoint}"
+        if self.custom_client:
+            res = self.custom_client.delete(url)
+        else:
+            with httpx.Client(timeout=10.0) as client:
+                res = client.delete(url)
         res.raise_for_status()
         return res.json()

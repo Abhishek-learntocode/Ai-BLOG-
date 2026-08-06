@@ -28,8 +28,8 @@ class BlogService:
         self.writer = writer or BlogWriter()
         self.assembler = assembler or MarkdownAssembler()
 
-    def generate_blog(self, request: GenerateBlogRequest) -> GenerateBlogResponse:
-        """Executes full blog generation pipeline and returns GenerateBlogResponse."""
+    def generate_blog_state(self, request: GenerateBlogRequest) -> tuple[BlogState, str]:
+        """Executes full blog generation pipeline and returns (BlogState, markdown_content)."""
         if not request or not request.query or not request.query.strip():
             raise ValueError("GenerateBlogRequest query cannot be empty.")
 
@@ -53,7 +53,13 @@ class BlogService:
         # Save blog output file
         self.save_blog_file(clean_query, markdown_content)
 
-        title = state.blueprint.title if state.blueprint else clean_query
+        return state, markdown_content
+
+    def generate_blog(self, request: GenerateBlogRequest) -> GenerateBlogResponse:
+        """Executes full blog generation pipeline and returns GenerateBlogResponse."""
+        state, markdown_content = self.generate_blog_state(request)
+        clean_query = request.query.strip()
+        title = state.blueprint.title if (state.blueprint and state.blueprint.title) else clean_query
 
         return GenerateBlogResponse(
             title=title,

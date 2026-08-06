@@ -1,11 +1,13 @@
 import streamlit as st
+from frontend.services.workspace_service import FrontendWorkspaceService
 from frontend.services.blog_service import FrontendBlogService
 from frontend.utils.session import reset_blog_state
 
 
 def render_query_form():
-    """Renders the blog query input form with V8 generation configuration controls."""
+    """Renders the blog query input form with V9 Workspace support."""
     st.subheader("Generate a Configurable Blog Post")
+    active_ws_id = st.session_state.get("active_workspace_id")
     
     with st.form("blog_query_form"):
         query_input = st.text_input(
@@ -72,10 +74,18 @@ def render_query_form():
 
         # Trigger generation
         try:
-            service = FrontendBlogService()
-            response_data = service.generate_blog(st.session_state.query, config=config)
-            st.session_state.blog_title = response_data.get("title", st.session_state.query)
-            st.session_state.blog_markdown = response_data.get("markdown", "")
+            if active_ws_id:
+                ws_service = FrontendWorkspaceService()
+                updated_ws = ws_service.generate_blog(active_ws_id, st.session_state.query, config=config)
+                st.session_state.active_workspace = updated_ws
+                doc = updated_ws.get("document", {})
+                st.session_state.blog_title = updated_ws.get("title", st.session_state.query)
+                st.session_state.blog_markdown = doc.get("rendered_content", "") if doc else ""
+            else:
+                service = FrontendBlogService()
+                response_data = service.generate_blog(st.session_state.query, config=config)
+                st.session_state.blog_title = response_data.get("title", st.session_state.query)
+                st.session_state.blog_markdown = response_data.get("markdown", "")
         except Exception as exc:
             st.session_state.error = f"Failed to generate blog post: {str(exc)}"
         finally:

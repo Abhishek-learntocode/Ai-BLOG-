@@ -3,6 +3,12 @@ import streamlit as st
 
 def init_session_state() -> None:
     """Initializes Streamlit session state variables."""
+    if "workspaces" not in st.session_state:
+        st.session_state.workspaces = []
+    if "active_workspace_id" not in st.session_state:
+        st.session_state.active_workspace_id = None
+    if "active_workspace" not in st.session_state:
+        st.session_state.active_workspace = None
     if "query" not in st.session_state:
         st.session_state.query = ""
     if "tone" not in st.session_state:

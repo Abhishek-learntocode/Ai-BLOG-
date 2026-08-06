@@ -1,0 +1,76 @@
+from typing import List
+from fastapi import APIRouter, Depends, HTTPException, status
+from src.workspace.models import Workspace, CreateWorkspaceRequest
+from src.workspace.service import WorkspaceService
+from src.api.schemas import GenerateBlogRequest
+
+router = APIRouter(tags=["Workspaces"])
+
+# Global workspace service instance for persistent in-memory repository
+_workspace_service = WorkspaceService()
+
+
+def get_workspace_service() -> WorkspaceService:
+    """Dependency provider for WorkspaceService."""
+    return _workspace_service
+
+
+@router.get("/workspaces", response_model=List[Workspace])
+@router.get("/api/v1/workspaces", response_model=List[Workspace])
+def list_workspaces(service: WorkspaceService = Depends(get_workspace_service)) -> List[Workspace]:
+    """Returns list of all workspaces."""
+    return service.list_workspaces()
+
+
+@router.post("/workspaces", response_model=Workspace, status_code=status.HTTP_201_CREATED)
+@router.post("/api/v1/workspaces", response_model=Workspace, status_code=status.HTTP_201_CREATED)
+def create_workspace(
+    req: CreateWorkspaceRequest = CreateWorkspaceRequest(),
+    service: WorkspaceService = Depends(get_workspace_service)
+) -> Workspace:
+    """Creates a new workspace."""
+    return service.create_workspace(title=req.title)
+
+
+@router.get("/workspaces/{workspace_id}", response_model=Workspace)
+@router.get("/api/v1/workspaces/{workspace_id}", response_model=Workspace)
+def get_workspace(
+    workspace_id: str,
+    service: WorkspaceService = Depends(get_workspace_service)
+) -> Workspace:
+    """Retrieves workspace details by ID."""
+    ws = service.get_workspace(workspace_id)
+    if not ws:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Workspace '{workspace_id}' not found.")
+    return ws
+
+
+@router.delete("/workspaces/{workspace_id}", status_code=status.HTTP_200_OK)
+@router.delete("/api/v1/workspaces/{workspace_id}", status_code=status.HTTP_200_OK)
+def delete_workspace(
+    workspace_id: str,
+    service: WorkspaceService = Depends(get_workspace_service)
+) -> dict:
+    """Deletes a workspace by ID."""
+    deleted = service.delete_workspace(workspace_id)
+    if not deleted:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Workspace '{workspace_id}' not found.")
+    return {"status": "deleted", "id": workspace_id}
+
+
+@router.post("/workspaces/{workspace_id}/generate", response_model=Workspace, status_code=status.HTTP_200_OK)
+@router.post("/api/v1/workspaces/{workspace_id}/generate", response_model=Workspace, status_code=status.HTTP_200_OK)
+def generate_blog_for_workspace(
+    workspace_id: str,
+    request: GenerateBlogRequest,
+    service: WorkspaceService = Depends(get_workspace_service)
+) -> Workspace:
+    """Triggers blog generation for specified workspace and returns updated Workspace with document artifact."""
+    try:
+        return service.generate_blog_for_workspace(workspace_id, request)
+    except KeyError as key_err:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(key_err))
+    except ValueError as val_err:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(val_err))
+    except Exception as exc:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Workspace generation error: {str(exc)}")
