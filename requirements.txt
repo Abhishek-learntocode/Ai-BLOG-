@@ -9,3 +9,4 @@ arxiv>=2.1.0
 fastapi>=0.110.0
 uvicorn>=0.28.0
 streamlit>=1.32.0
+sqlalchemy>=2.0.0

@@ -1,48 +1,187 @@
-import threading
+import logging
 from datetime import datetime, timezone
-from typing import List, Optional, Dict
-from src.workspace.models import Workspace, WorkspaceStatus
+from typing import List, Optional
+from sqlalchemy.orm import Session
+from src.persistence.session import SessionLocal
+from src.persistence.models import WorkspaceEntity, DocumentEntity
+from src.workspace.models import Workspace, WorkspaceStatus, Document, DocumentType
+from src.state.blog_state import BlogState
+
+logger = logging.getLogger(__name__)
 
 
 class WorkspaceRepository:
-    """In-memory thread-safe repository for persisting Workspace data."""
+    """SQLAlchemy persistent repository for managing Workspace and Document entities."""
 
-    def __init__(self):
-        self._workspaces: Dict[str, Workspace] = {}
-        self._lock = threading.Lock()
+    def __init__(self, session_factory=SessionLocal):
+        self.session_factory = session_factory
+
+    def _entity_to_domain(self, entity: WorkspaceEntity) -> Workspace:
+        """Converts ORM WorkspaceEntity to domain Workspace model, strongly parsing BlogState."""
+        doc_domain: Optional[Document] = None
+
+        # Find active document or latest document associated with workspace
+        doc_entity: Optional[DocumentEntity] = None
+        if entity.documents:
+            if entity.active_document_id:
+                doc_entity = next((d for d in entity.documents if d.id == entity.active_document_id), None)
+            if not doc_entity:
+                doc_entity = entity.documents[-1]
+
+        if doc_entity:
+            blog_state: Optional[BlogState] = None
+            if doc_entity.blog_state_json and doc_entity.blog_state_json.strip():
+                try:
+                    # Strongly parse JSON string into BlogState Pydantic model
+                    blog_state = BlogState.model_validate_json(doc_entity.blog_state_json)
+                except Exception as exc:
+                    logger.error(f"Failed to deserialize BlogState JSON for document '{doc_entity.id}': {exc}")
+
+            doc_domain = Document(
+                id=doc_entity.id,
+                workspace_id=doc_entity.workspace_id,
+                type=DocumentType(doc_entity.type) if doc_entity.type else DocumentType.BLOG,
+                state=blog_state,
+                rendered_content=doc_entity.rendered_markdown or "",
+                generated_at=doc_entity.created_at,
+                updated_at=doc_entity.updated_at
+            )
+
+        return Workspace(
+            id=entity.id,
+            title=entity.title,
+            status=WorkspaceStatus(entity.status) if entity.status else WorkspaceStatus.CREATED,
+            active_document_id=entity.active_document_id,
+            created_at=entity.created_at,
+            updated_at=entity.updated_at,
+            document=doc_domain
+        )
 
     def create(self, workspace: Workspace) -> Workspace:
-        """Saves a new workspace."""
-        with self._lock:
-            self._workspaces[workspace.id] = workspace.model_copy(deep=True)
-            return self._workspaces[workspace.id]
+        """Persists a new Workspace in SQLite database."""
+        session: Session = self.session_factory()
+        try:
+            entity = WorkspaceEntity(
+                id=workspace.id,
+                title=workspace.title,
+                status=workspace.status.value if isinstance(workspace.status, WorkspaceStatus) else str(workspace.status),
+                active_document_id=workspace.active_document_id,
+                created_at=workspace.created_at,
+                updated_at=workspace.updated_at
+            )
+            session.add(entity)
+
+            if workspace.document:
+                doc_state_json = (
+                    workspace.document.state.model_dump_json()
+                    if workspace.document.state
+                    else None
+                )
+                doc_entity = DocumentEntity(
+                    id=workspace.document.id,
+                    workspace_id=workspace.id,
+                    type=workspace.document.type.value if isinstance(workspace.document.type, DocumentType) else str(workspace.document.type),
+                    blog_state_json=doc_state_json,
+                    rendered_markdown=workspace.document.rendered_content or "",
+                    created_at=workspace.document.generated_at,
+                    updated_at=workspace.document.updated_at
+                )
+                session.add(doc_entity)
+                entity.active_document_id = doc_entity.id
+
+            session.commit()
+            session.refresh(entity)
+            return self._entity_to_domain(entity)
+        except Exception as exc:
+            session.rollback()
+            logger.error(f"Error creating workspace entity: {exc}")
+            raise exc
+        finally:
+            session.close()
 
     def get(self, workspace_id: str) -> Optional[Workspace]:
-        """Retrieves a workspace by ID."""
-        with self._lock:
-            ws = self._workspaces.get(workspace_id)
-            return ws.model_copy(deep=True) if ws else None
+        """Retrieves Workspace domain model from SQLite database by ID."""
+        session: Session = self.session_factory()
+        try:
+            entity = session.query(WorkspaceEntity).filter(WorkspaceEntity.id == workspace_id).first()
+            if not entity:
+                return None
+            return self._entity_to_domain(entity)
+        finally:
+            session.close()
 
     def list(self) -> List[Workspace]:
-        """Returns all workspaces ordered by creation timestamp (newest first)."""
-        with self._lock:
-            items = list(self._workspaces.values())
-            items.sort(key=lambda w: w.created_at, reverse=True)
-            return [w.model_copy(deep=True) for w in items]
+        """Lists all Workspace domain models ordered by created_at descending."""
+        session: Session = self.session_factory()
+        try:
+            entities = session.query(WorkspaceEntity).order_by(WorkspaceEntity.created_at.desc()).all()
+            return [self._entity_to_domain(e) for e in entities]
+        finally:
+            session.close()
 
     def update(self, workspace: Workspace) -> Workspace:
-        """Updates an existing workspace."""
-        with self._lock:
-            if workspace.id not in self._workspaces:
-                raise KeyError(f"Workspace '{workspace.id}' not found.")
-            workspace.updated_at = datetime.now(timezone.utc)
-            self._workspaces[workspace.id] = workspace.model_copy(deep=True)
-            return self._workspaces[workspace.id]
+        """Updates an existing Workspace and its document entity in SQLite database."""
+        session: Session = self.session_factory()
+        try:
+            entity = session.query(WorkspaceEntity).filter(WorkspaceEntity.id == workspace.id).first()
+            if not entity:
+                raise KeyError(f"Workspace '{workspace.id}' not found in database.")
+
+            entity.title = workspace.title
+            entity.status = workspace.status.value if isinstance(workspace.status, WorkspaceStatus) else str(workspace.status)
+            entity.updated_at = datetime.now(timezone.utc)
+
+            if workspace.document:
+                doc_entity = session.query(DocumentEntity).filter(DocumentEntity.id == workspace.document.id).first()
+                doc_state_json = (
+                    workspace.document.state.model_dump_json()
+                    if workspace.document.state
+                    else None
+                )
+
+                if doc_entity:
+                    doc_entity.blog_state_json = doc_state_json
+                    doc_entity.rendered_markdown = workspace.document.rendered_content or ""
+                    doc_entity.updated_at = datetime.now(timezone.utc)
+                else:
+                    doc_entity = DocumentEntity(
+                        id=workspace.document.id,
+                        workspace_id=workspace.id,
+                        type=workspace.document.type.value if isinstance(workspace.document.type, DocumentType) else str(workspace.document.type),
+                        blog_state_json=doc_state_json,
+                        rendered_markdown=workspace.document.rendered_content or "",
+                        created_at=workspace.document.generated_at,
+                        updated_at=datetime.now(timezone.utc)
+                    )
+                    session.add(doc_entity)
+
+                entity.active_document_id = workspace.document.id
+            elif workspace.active_document_id:
+                entity.active_document_id = workspace.active_document_id
+
+            session.commit()
+            session.refresh(entity)
+            return self._entity_to_domain(entity)
+        except Exception as exc:
+            session.rollback()
+            logger.error(f"Error updating workspace entity '{workspace.id}': {exc}")
+            raise exc
+        finally:
+            session.close()
 
     def delete(self, workspace_id: str) -> bool:
-        """Deletes a workspace by ID."""
-        with self._lock:
-            if workspace_id in self._workspaces:
-                del self._workspaces[workspace_id]
+        """Deletes Workspace entity by ID (cascading deletes associated documents)."""
+        session: Session = self.session_factory()
+        try:
+            entity = session.query(WorkspaceEntity).filter(WorkspaceEntity.id == workspace_id).first()
+            if entity:
+                session.delete(entity)
+                session.commit()
                 return True
             return False
+        except Exception as exc:
+            session.rollback()
+            logger.error(f"Error deleting workspace entity '{workspace_id}': {exc}")
+            raise exc
+        finally:
+            session.close()

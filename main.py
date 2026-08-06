@@ -3,11 +3,15 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from src.api.routes import router
 from src.workspace.router import router as workspace_router
+from src.persistence.database import init_db
+
+# Initialize database schema tables on startup
+init_db()
 
 app = FastAPI(
     title="AI Blog Agent API",
-    description="REST API exposing V9 Workspace Domain and AI Blog Generation Pipeline with Streamlit Frontend support",
-    version="9.0.0"
+    description="REST API exposing V10 Persistent Workspace Domain and AI Blog Generation Pipeline",
+    version="10.0.0"
 )
 
 # Enable CORS for external clients (e.g. Streamlit frontend)

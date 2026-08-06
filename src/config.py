@@ -11,6 +11,7 @@ class Config:
     
     BASE_DIR: Path = Path(__file__).resolve().parent.parent
     OUTPUT_DIR: Path = BASE_DIR / "output"
+    DATABASE_URL: str = os.getenv("DATABASE_URL", f"sqlite:///{BASE_DIR / 'blog_agent.db'}")
 
     @classmethod
     def ensure_directories(cls) -> None:

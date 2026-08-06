@@ -62,13 +62,16 @@ class WorkspaceService:
             )
 
             document = Document(
+                workspace_id=workspace.id,
                 type=DocumentType.BLOG,
                 state=blog_state,
                 rendered_content=markdown_content,
-                generated_at=datetime.now(timezone.utc)
+                generated_at=datetime.now(timezone.utc),
+                updated_at=datetime.now(timezone.utc)
             )
 
             workspace.document = document
+            workspace.active_document_id = document.id
             if workspace.title in ("Untitled Workspace", "New Workspace") or not workspace.title.strip():
                 workspace.title = doc_title
             workspace.status = WorkspaceStatus.READY
