@@ -7,7 +7,7 @@ def render_sidebar():
     """Renders Streamlit sidebar with system info and backend status."""
     with st.sidebar:
         st.title("🤖 AI Blog Agent")
-        st.caption("Version 7.0 - Streamlit & FastAPI")
+        st.caption("Version 8.0 - Configurable Blog Generation")
         st.markdown("---")
 
         st.subheader("System Status")
@@ -23,8 +23,9 @@ def render_sidebar():
         st.markdown("---")
         st.subheader("Features")
         st.markdown(
+            "- **Blog Config**: Tone, Word Count, Audience, Lang, Format\n"
             "- **Online Research**: DuckDuckGo, Wikipedia, Arxiv\n"
             "- **LLM Orchestration**: LangChain & Ollama (`qwen2.5:3b`)\n"
-            "- **State-Driven Workflow**: Single `BlogState` enrichment\n"
-            "- **REST Architecture**: FastAPI & Pydantic"
+            "- **State-Driven Workflow**: Enriched `BlogState(request)`\n"
+            "- **REST Architecture**: FastAPI & Pydantic V8"
         )

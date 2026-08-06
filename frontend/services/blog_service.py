@@ -7,12 +7,21 @@ class FrontendBlogService:
     def __init__(self, api_client: APIClient = None):
         self.api_client = api_client or APIClient()
 
-    def generate_blog(self, query: str) -> dict:
-        """Sends POST request to /api/v1/blogs and returns GenerateBlogResponse dictionary."""
+    def generate_blog(self, query: str, config: dict = None) -> dict:
+        """Sends POST request to /api/v1/blogs with query and config, returning GenerateBlogResponse dictionary."""
         if not query or not query.strip():
             raise ValueError("Query topic cannot be empty.")
 
-        payload = {"query": query.strip()}
+        payload = {
+            "query": query.strip(),
+            "config": config or {
+                "tone": "Professional",
+                "word_count": 2000,
+                "target_audience": "Software Engineers",
+                "language": "English",
+                "format": "Markdown"
+            }
+        }
         return self.api_client.post("/api/v1/blogs", json_data=payload)
 
     def check_backend_health(self) -> bool:

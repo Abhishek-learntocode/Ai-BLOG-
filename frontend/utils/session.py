@@ -5,6 +5,16 @@ def init_session_state() -> None:
     """Initializes Streamlit session state variables."""
     if "query" not in st.session_state:
         st.session_state.query = ""
+    if "tone" not in st.session_state:
+        st.session_state.tone = "Professional"
+    if "word_count" not in st.session_state:
+        st.session_state.word_count = 2000
+    if "target_audience" not in st.session_state:
+        st.session_state.target_audience = "Software Engineers"
+    if "language" not in st.session_state:
+        st.session_state.language = "English"
+    if "format" not in st.session_state:
+        st.session_state.format = "Markdown"
     if "is_loading" not in st.session_state:
         st.session_state.is_loading = False
     if "blog_markdown" not in st.session_state:

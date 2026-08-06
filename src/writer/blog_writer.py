@@ -32,6 +32,11 @@ class BlogWriter:
         )
 
         blueprint = state.blueprint
+        req = state.request
+        config = req.config if (req and req.config) else None
+        tone = config.tone if config else "Professional"
+        audience = (blueprint.audience if blueprint and blueprint.audience else None) or (config.target_audience if config else "Software Engineers")
+        language = config.language if config else "English"
 
         for sec in blueprint.sections:
             sec.status = SectionStatus.WRITING
@@ -40,7 +45,10 @@ class BlogWriter:
                 
                 response = self.chain.invoke({
                     "blog_title": blueprint.title,
-                    "audience": blueprint.audience,
+                    "audience": audience,
+                    "tone": tone,
+                    "language": language,
+                    "section_word_count": sec.estimated_word_count,
                     "section_heading": sec.heading,
                     "section_objective": sec.objective,
                     "key_points": key_points_str,

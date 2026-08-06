@@ -10,10 +10,13 @@ GUIDELINES:
 4. Synthesize relevant facts and insights from the Research Context.
 5. Do NOT include meta-commentary, introductory greetings, or conclusions outside this section scope."""
 
-SECTION_WRITER_USER_PROMPT = """Write the following blog section:
+SECTION_WRITER_USER_PROMPT = """Write the following blog section matching the specified configuration:
 
 BLOG TITLE: {blog_title}
 TARGET AUDIENCE: {audience}
+TONE: {tone}
+LANGUAGE: {language}
+ESTIMATED SECTION WORD COUNT: {section_word_count}
 
 SECTION HEADING: {section_heading}
 SECTION OBJECTIVE: {section_objective}

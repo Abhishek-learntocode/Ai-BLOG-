@@ -36,7 +36,7 @@ class BlogService:
         clean_query = request.query.strip()
 
         # Step 1: Initialize BlogState
-        state = BlogState(query=clean_query)
+        state = BlogState(request=request)
 
         # Step 2: Research Engine
         state = self.research_engine.research(state)

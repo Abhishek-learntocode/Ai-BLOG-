@@ -17,6 +17,7 @@ class WikipediaProvider(BaseResearchProvider):
     def search(self, query: str, max_results: int = 2) -> List[ResearchResult]:
         results: List[ResearchResult] = []
         try:
+            wikipedia.set_user_agent("AIBlogAgent/1.0 (https://github.com/example/aiblogagent)")
             wiki_titles = wikipedia.search(query, results=max_results)
             for title in wiki_titles:
                 try:
