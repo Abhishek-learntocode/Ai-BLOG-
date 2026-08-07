@@ -25,8 +25,9 @@ class PersistenceNode:
         }
 
         # 2. Invoke persistence logic
-        saved_filename = "Not Saved"
-        if state.rendered_markdown and state.query:
+        validation_passed = state.metadata.get("validation_passed", True)
+        saved_filename = "Not Saved" if validation_passed else "Not Saved (Validation Failed)"
+        if validation_passed and state.rendered_markdown and state.query:
             Config.ensure_directories()
             slug = sanitize_slug(state.query)[:30]
             timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")

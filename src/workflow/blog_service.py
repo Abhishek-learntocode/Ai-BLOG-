@@ -46,7 +46,10 @@ class BlogService:
         return final_state, markdown_content
 
     async def generate_blog_stream(
-        self, request: GenerateBlogRequest, thread_id: Optional[str] = None
+        self,
+        request: GenerateBlogRequest,
+        thread_id: Optional[str] = None,
+        on_complete: Optional[Callable[[BlogState], None]] = None,
     ) -> AsyncGenerator[Dict[str, Any], None]:
         """Asynchronously streams LangGraph node completion & live business milestone events using graph.astream()."""
         if not request or not request.query or not request.query.strip():
@@ -62,6 +65,7 @@ class BlogService:
             })
 
         token = _progress_callback_var.set(on_progress)
+        final_state: Optional[BlogState] = None
         try:
             initial_state = BlogState(request=request)
             active_thread_id = thread_id or str(uuid.uuid4())
@@ -81,6 +85,7 @@ class BlogService:
                     else:
                         st_obj = initial_state
 
+                    final_state = st_obj
                     timeline = st_obj.metadata.get("execution_timeline", []) if st_obj.metadata else []
                     markdown = st_obj.rendered_markdown or ""
                     title = st_obj.blueprint.title if (st_obj.blueprint and st_obj.blueprint.title) else request.query.strip()
@@ -96,6 +101,9 @@ class BlogService:
             # Final flush of any remaining milestone updates
             while not progress_queue.empty():
                 yield progress_queue.get_nowait()
+
+            if on_complete and final_state:
+                on_complete(final_state)
 
         finally:
             _progress_callback_var.reset(token)

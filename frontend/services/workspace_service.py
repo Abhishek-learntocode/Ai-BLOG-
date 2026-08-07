@@ -67,6 +67,25 @@ class FrontendWorkspaceService:
         }
         return self.api_client.post(f"/api/v1/workspaces/{workspace_id}/sections/{section_id}/edit", json_data=payload)
 
+    def preview_section_edit(self, workspace_id: str, section_id: str, operation: str = "IMPROVE", instruction: Optional[str] = None) -> Dict[str, Any]:
+        """Calls POST /api/v1/workspaces/{workspace_id}/sections/{section_id}/preview."""
+        payload = {
+            "operation": operation,
+            "instruction": instruction
+        }
+        return self.api_client.post(f"/api/v1/workspaces/{workspace_id}/sections/{section_id}/preview", json_data=payload)
+
+    def accept_section_edit(self, workspace_id: str, section_id: str, candidate_content: str) -> Dict[str, Any]:
+        """Calls POST /api/v1/workspaces/{workspace_id}/sections/{section_id}/accept."""
+        payload = {
+            "candidate_content": candidate_content
+        }
+        return self.api_client.post(f"/api/v1/workspaces/{workspace_id}/sections/{section_id}/accept", json_data=payload)
+
+    def rollback_version(self, workspace_id: str, version_number: int) -> Dict[str, Any]:
+        """Calls POST /api/v1/workspaces/{workspace_id}/versions/{version_number}/rollback."""
+        return self.api_client.post(f"/api/v1/workspaces/{workspace_id}/versions/{version_number}/rollback")
+
     def get_document_versions(self, workspace_id: str) -> List[Dict[str, Any]]:
         """Calls GET /api/v1/workspaces/{workspace_id}/versions."""
         return self.api_client.get(f"/api/v1/workspaces/{workspace_id}/versions")

@@ -1,7 +1,6 @@
 import streamlit as st
 from frontend.services.workspace_service import FrontendWorkspaceService
 from frontend.utils.session import to_dict, get_attr
-from src.core.container import get_container
 
 
 def render_blog_viewer():
@@ -101,8 +100,8 @@ def render_blog_viewer():
                     with col_acc:
                         if st.button("✅ Accept Edit", key=f"accept_{sec_id}", use_container_width=True):
                             try:
-                                container = get_container()
-                                updated_ws = container.workspace_service.accept_section_edit(
+                                ws_service = FrontendWorkspaceService()
+                                updated_ws = ws_service.accept_section_edit(
                                     workspace_id=get_attr(active_ws, "id"),
                                     section_id=sec_id,
                                     candidate_content=candidate_text
@@ -146,18 +145,20 @@ def render_blog_viewer():
 
                     if submit_edit:
                         try:
-                            container = get_container()
-                            state_res = container.workspace_service.preview_section_edit(
+                            ws_service = FrontendWorkspaceService()
+                            state_res = ws_service.preview_section_edit(
                                 workspace_id=get_attr(active_ws, "id"),
                                 section_id=sec_id,
                                 operation=operation,
                                 instruction=instruction
                             )
-                            if get_attr(state_res, "validation_passed") and get_attr(state_res, "candidate_content"):
-                                st.session_state.editing_preview[sec_id] = get_attr(state_res, "candidate_content")
+                            val_passed = get_attr(state_res, "validation_passed") if hasattr(state_res, "validation_passed") else state_res.get("validation_passed")
+                            cand_content = get_attr(state_res, "candidate_content") if hasattr(state_res, "candidate_content") else state_res.get("candidate_content")
+                            if val_passed and cand_content:
+                                st.session_state.editing_preview[sec_id] = cand_content
                                 st.rerun()
                             else:
-                                reason = get_attr(state_res, "validation_reason", "Unable to initialize editing session.")
+                                reason = get_attr(state_res, "validation_reason") if hasattr(state_res, "validation_reason") else (state_res.get("validation_reason") if isinstance(state_res, dict) else "Unable to initialize editing session.")
                                 st.error(f"### ❌ Failed to Generate Preview\n- **Reason:** `{reason}`\n- **Suggested Action:** 💡 Retry generation")
                         except Exception as exc:
                             st.error(f"### ❌ Failed to Generate Preview\n- **Reason:** `{exc}`\n- **Suggested Action:** 💡 Retry generation")
@@ -167,8 +168,8 @@ def render_blog_viewer():
 
         # 5. Document Revision History & Rollback UI
         try:
-            container = get_container()
-            versions = container.workspace_service.get_document_versions(get_attr(active_ws, "id"))
+            ws_service = FrontendWorkspaceService()
+            versions = ws_service.get_document_versions(get_attr(active_ws, "id"))
             if versions:
                 with st.expander(f"📜 Revision History ({len(versions)} Versions)", expanded=False):
                     st.caption("Each accepted edit or generation creates a version snapshot. Click **Restore Version** to rollback.")
@@ -181,7 +182,8 @@ def render_blog_viewer():
                         with col_v2:
                             if st.button(f"⏪ Restore #{v_num}", key=f"restore_v_{v_num}"):
                                 try:
-                                    updated_ws = container.workspace_service.rollback_version(get_attr(active_ws, "id"), v_num)
+                                    ws_service = FrontendWorkspaceService()
+                                    updated_ws = ws_service.rollback_version(get_attr(active_ws, "id"), v_num)
                                     st.session_state.active_workspace = updated_ws
                                     st.success(f"Restored Revision #{v_num} into a new latest version!")
                                     st.rerun()

@@ -93,6 +93,7 @@ class Container:
         self.workspace_service = WorkspaceService(
             repository=self.workspace_repository,
             blog_service=self.blog_service,
+            editing_graph=self.editing_graph,
         )
 
 

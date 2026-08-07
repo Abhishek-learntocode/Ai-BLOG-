@@ -1,8 +1,10 @@
 from typing import List, Optional, Any
+from langgraph.graph.state import CompiledStateGraph
 from src.workspace.models import Workspace, WorkspaceStatus, Document, DocumentType, Section
 from src.shared.protocols import WorkspaceRepositoryProtocol
 from src.shared.logging import get_logger
 from src.shared.utils import utc_now, sanitize_slug
+from src.state.blog_state import BlogState
 from src.workflow.blog_service import BlogService
 from src.workflow.editing_state import EditingState
 from src.api.schemas import GenerateBlogRequest
@@ -35,9 +37,11 @@ class WorkspaceService:
         self,
         repository: WorkspaceRepositoryProtocol,
         blog_service: BlogService,
+        editing_graph: Optional[CompiledStateGraph] = None,
     ):
         self.repository = repository
         self.blog_service = blog_service
+        self.editing_graph = editing_graph
 
     def create_workspace(self, title: Optional[str] = None) -> Workspace:
         """Creates a new workspace."""
@@ -162,13 +166,20 @@ class WorkspaceService:
         workspace.updated_at = utc_now()
         self.repository.update(workspace)
 
+        final_state: Optional[BlogState] = None
+
+        def handle_complete(completed_state: BlogState):
+            nonlocal final_state
+            final_state = completed_state
+
         try:
-            async for update in self.blog_service.generate_blog_stream(request):
+            async for update in self.blog_service.generate_blog_stream(request, on_complete=handle_complete):
                 yield update
 
-            # Sync final workspace document from sync pipeline execution
-            state, markdown_content = self.blog_service.generate_blog_state(request)
-            self._sync_document_to_workspace(workspace, request, state, markdown_content)
+            # Sync final workspace document directly from streamed execution completed state
+            if final_state:
+                markdown_content = final_state.rendered_markdown or ""
+                self._sync_document_to_workspace(workspace, request, final_state, markdown_content)
 
         except Exception as exc:
             logger.error(f"Generation stream failed for workspace '{workspace_id}': {exc}")
@@ -209,9 +220,10 @@ class WorkspaceService:
                 tone="Professional"
             )
 
-            from src.core.container import get_container
-            container = get_container()
-            res = container.editing_graph.invoke(initial_state)
+            if not self.editing_graph:
+                raise RuntimeError("EditingGraph was not injected into WorkspaceService.")
+
+            res = self.editing_graph.invoke(initial_state)
             return EditingState.model_validate(res)
 
         except Exception as exc:

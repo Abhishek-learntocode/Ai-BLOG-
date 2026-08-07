@@ -107,3 +107,77 @@ def get_workspace_document_versions(
 ) -> List[dict]:
     """Retrieves document revision history for specified workspace."""
     return service.get_document_versions(workspace_id)
+
+
+from pydantic import BaseModel, Field
+from typing import Optional
+
+
+class SectionPreviewPayload(BaseModel):
+    operation: str = Field(default="IMPROVE")
+    instruction: Optional[str] = Field(default=None)
+
+
+class SectionAcceptPayload(BaseModel):
+    candidate_content: str
+
+
+@router.post("/workspaces/{workspace_id}/sections/{section_id}/preview", status_code=status.HTTP_200_OK)
+@router.post("/api/v1/workspaces/{workspace_id}/sections/{section_id}/preview", status_code=status.HTTP_200_OK)
+def preview_section_edit(
+    workspace_id: str,
+    section_id: str,
+    payload: SectionPreviewPayload = SectionPreviewPayload(),
+    service: WorkspaceService = Depends(get_workspace_service)
+):
+    """Generates a section edit preview using EditingGraph."""
+    try:
+        res = service.preview_section_edit(
+            workspace_id=workspace_id,
+            section_id=section_id,
+            operation=payload.operation,
+            instruction=payload.instruction,
+        )
+        return res.model_dump() if hasattr(res, "model_dump") else res
+    except KeyError as key_err:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(key_err))
+    except Exception as exc:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Preview error: {str(exc)}")
+
+
+@router.post("/workspaces/{workspace_id}/sections/{section_id}/accept", response_model=Workspace, status_code=status.HTTP_200_OK)
+@router.post("/api/v1/workspaces/{workspace_id}/sections/{section_id}/accept", response_model=Workspace, status_code=status.HTTP_200_OK)
+def accept_section_edit(
+    workspace_id: str,
+    section_id: str,
+    payload: SectionAcceptPayload,
+    service: WorkspaceService = Depends(get_workspace_service)
+) -> Workspace:
+    """Applies candidate section edit and creates new document version snapshot."""
+    try:
+        return service.accept_section_edit(
+            workspace_id=workspace_id,
+            section_id=section_id,
+            candidate_content=payload.candidate_content,
+        )
+    except KeyError as key_err:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(key_err))
+    except Exception as exc:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Accept edit error: {str(exc)}")
+
+
+@router.post("/workspaces/{workspace_id}/versions/{version_number}/rollback", response_model=Workspace, status_code=status.HTTP_200_OK)
+@router.post("/api/v1/workspaces/{workspace_id}/versions/{version_number}/rollback", response_model=Workspace, status_code=status.HTTP_200_OK)
+def rollback_version(
+    workspace_id: str,
+    version_number: int,
+    service: WorkspaceService = Depends(get_workspace_service)
+) -> Workspace:
+    """Restores historical version snapshot as a new latest document version."""
+    try:
+        return service.rollback_version(workspace_id=workspace_id, version_number=version_number)
+    except KeyError as key_err:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(key_err))
+    except Exception as exc:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Rollback error: {str(exc)}")
+
