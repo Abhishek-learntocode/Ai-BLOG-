@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from src.api.schemas import GenerateBlogRequest, GenerateBlogResponse, HealthResponse
 from src.api.dependencies import get_blog_service
-from src.orchestration.blog_service import BlogService
+from src.workflow.blog_service import BlogService
 
 router = APIRouter()
 

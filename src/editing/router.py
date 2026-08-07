@@ -5,15 +5,14 @@ from src.editing.models.edit_request import EditRequest, EditOperation
 from src.editing.models.edit_result import EditResult
 from src.editing.services.editing_service import EditingService
 
-router = APIRouter(tags=["Editing"])
+from src.core.container import get_container
 
-# Global editing service instance
-_editing_service = EditingService()
+router = APIRouter(tags=["Editing"])
 
 
 def get_editing_service() -> EditingService:
-    """Dependency provider for EditingService."""
-    return _editing_service
+    """Dependency provider for EditingService from Composition Root."""
+    return get_container().editing_service
 
 
 class SectionEditApiPayload(BaseModel):

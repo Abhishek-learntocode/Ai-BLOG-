@@ -2,10 +2,7 @@ from src.state.blog_state import BlogState
 
 
 class MarkdownAssembler:
-    """MarkdownAssembler converts the final BlogState into a cohesive Markdown document.
-    
-    Per V5 Contract: Does NOT call the LLM and does NOT modify BlogState.
-    """
+    """MarkdownAssembler converts the final BlogState into a cohesive Markdown document."""
 
     def assemble(self, state: BlogState) -> str:
         """Assembles generated section contents into final Markdown document."""

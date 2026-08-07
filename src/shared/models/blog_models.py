@@ -1,3 +1,8 @@
+"""
+Shared blog blueprint and section domain models.
+Shared across planner, writer, assembler, state, and workspace domains.
+"""
+
 from enum import Enum
 from typing import List, Optional
 from pydantic import BaseModel, Field

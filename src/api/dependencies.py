@@ -1,11 +1,7 @@
-from src.orchestration.blog_service import BlogService
-
-_blog_service_instance = None
+from src.core.container import get_container
+from src.workflow.blog_service import BlogService
 
 
 def get_blog_service() -> BlogService:
-    """Dependency provider for BlogService singleton instance."""
-    global _blog_service_instance
-    if _blog_service_instance is None:
-        _blog_service_instance = BlogService()
-    return _blog_service_instance
+    """Dependency provider for BlogService singleton instance from Composition Root."""
+    return get_container().blog_service

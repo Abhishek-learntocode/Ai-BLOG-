@@ -4,15 +4,14 @@ from src.workspace.models import Workspace, CreateWorkspaceRequest
 from src.workspace.service import WorkspaceService
 from src.api.schemas import GenerateBlogRequest
 
-router = APIRouter(tags=["Workspaces"])
+from src.core.container import get_container
 
-# Global workspace service instance for persistent in-memory repository
-_workspace_service = WorkspaceService()
+router = APIRouter(tags=["Workspaces"])
 
 
 def get_workspace_service() -> WorkspaceService:
-    """Dependency provider for WorkspaceService."""
-    return _workspace_service
+    """Dependency provider for WorkspaceService from Composition Root."""
+    return get_container().workspace_service
 
 
 @router.get("/workspaces", response_model=List[Workspace])
@@ -74,3 +73,13 @@ def generate_blog_for_workspace(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(val_err))
     except Exception as exc:
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Workspace generation error: {str(exc)}")
+
+
+@router.get("/workspaces/{workspace_id}/versions", status_code=status.HTTP_200_OK)
+@router.get("/api/v1/workspaces/{workspace_id}/versions", status_code=status.HTTP_200_OK)
+def get_workspace_document_versions(
+    workspace_id: str,
+    service: WorkspaceService = Depends(get_workspace_service)
+) -> List[dict]:
+    """Retrieves document revision history for specified workspace."""
+    return service.get_document_versions(workspace_id)

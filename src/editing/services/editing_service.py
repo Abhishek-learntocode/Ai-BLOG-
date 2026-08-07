@@ -1,15 +1,17 @@
-import logging
-from datetime import datetime, timezone
 from typing import Optional
-from src.workspace.repository import WorkspaceRepository
-from src.workspace.models import Workspace, Document, Section
-from src.editing.models.edit_request import EditRequest, EditOperation
+from src.workspace.models import Section
+from src.editing.models.edit_request import EditRequest
 from src.editing.models.edit_result import EditResult
-from src.editing.services.context_builder import ContextBuilder
-from src.editing.editor.section_editor import SectionEditor
-from src.editing.renderer.markdown_renderer import MarkdownRenderer
+from src.shared.logging import get_logger
+from src.shared.utils import utc_now
+from src.shared.protocols import (
+    WorkspaceRepositoryProtocol,
+    ContextBuilderProtocol,
+    SectionEditorProtocol,
+    MarkdownRendererProtocol,
+)
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 
 class EditingService:
@@ -17,15 +19,15 @@ class EditingService:
 
     def __init__(
         self,
-        repository: Optional[WorkspaceRepository] = None,
-        context_builder: Optional[ContextBuilder] = None,
-        section_editor: Optional[SectionEditor] = None,
-        renderer: Optional[MarkdownRenderer] = None
+        repository: WorkspaceRepositoryProtocol,
+        context_builder: ContextBuilderProtocol,
+        section_editor: SectionEditorProtocol,
+        renderer: MarkdownRendererProtocol,
     ):
-        self.repository = repository or WorkspaceRepository()
-        self.context_builder = context_builder or ContextBuilder()
-        self.section_editor = section_editor or SectionEditor()
-        self.renderer = renderer or MarkdownRenderer()
+        self.repository = repository
+        self.context_builder = context_builder
+        self.section_editor = section_editor
+        self.renderer = renderer
 
     def edit_section(self, request: EditRequest) -> EditResult:
         """Edits a target section in a workspace document and persists updated document."""
@@ -70,8 +72,8 @@ class EditingService:
         rendered_markdown = self.renderer.render(sections=document.sections, title=blog_title)
 
         document.rendered_content = rendered_markdown
-        document.updated_at = datetime.now(timezone.utc)
-        workspace.updated_at = datetime.now(timezone.utc)
+        document.updated_at = utc_now()
+        workspace.updated_at = utc_now()
 
         # 5. Persist updated workspace
         self.repository.update(workspace)
@@ -79,5 +81,5 @@ class EditingService:
         return EditResult(
             updated_section=target_section,
             rendered_markdown=rendered_markdown,
-            updated_at=datetime.now(timezone.utc)
+            updated_at=utc_now()
         )

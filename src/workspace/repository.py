@@ -1,17 +1,19 @@
-import logging
-from datetime import datetime, timezone
-from typing import List, Optional
+import json
+import uuid
+from typing import List, Optional, Dict, Any
 from sqlalchemy.orm import Session
 from src.persistence.session import SessionLocal
-from src.persistence.models import WorkspaceEntity, DocumentEntity
+from src.persistence.models import WorkspaceEntity, DocumentEntity, DocumentVersionEntity
+from src.shared.logging import get_logger
+from src.shared.utils import utc_now
 from src.workspace.models import Workspace, WorkspaceStatus, Document, DocumentType, Section
 from src.state.blog_state import BlogState
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 
 class WorkspaceRepository:
-    """SQLAlchemy persistent repository for managing Workspace and Document entities."""
+    """SQLAlchemy persistent repository for managing Workspace, Document, and DocumentVersion entities."""
 
     def __init__(self, session_factory=SessionLocal):
         self.session_factory = session_factory
@@ -32,7 +34,6 @@ class WorkspaceRepository:
             blog_state: Optional[BlogState] = None
             if doc_entity.blog_state_json and doc_entity.blog_state_json.strip():
                 try:
-                    # Strongly parse JSON string into BlogState Pydantic model
                     blog_state = BlogState.model_validate_json(doc_entity.blog_state_json)
                 except Exception as exc:
                     logger.error(f"Failed to deserialize BlogState JSON for document '{doc_entity.id}': {exc}")
@@ -40,7 +41,6 @@ class WorkspaceRepository:
             sections: List[Section] = []
             if doc_entity.sections_json and doc_entity.sections_json.strip():
                 try:
-                    import json
                     sec_list = json.loads(doc_entity.sections_json)
                     sections = [Section.model_validate(s) for s in sec_list]
                 except Exception as exc:
@@ -80,17 +80,16 @@ class WorkspaceRepository:
         )
 
     def create(self, workspace: Workspace) -> Workspace:
-        """Persists a new Workspace in SQLite database."""
+        """Persists a new Workspace in SQLite database with initial document version snapshot."""
         session: Session = self.session_factory()
         try:
-            import json
             entity = WorkspaceEntity(
                 id=workspace.id,
                 title=workspace.title,
                 status=workspace.status.value if isinstance(workspace.status, WorkspaceStatus) else str(workspace.status),
                 active_document_id=workspace.active_document_id,
-                created_at=workspace.created_at,
-                updated_at=workspace.updated_at
+                created_at=workspace.created_at or utc_now(),
+                updated_at=workspace.updated_at or utc_now()
             )
             session.add(entity)
 
@@ -112,11 +111,23 @@ class WorkspaceRepository:
                     sections_json=sections_json,
                     blog_state_json=doc_state_json,
                     rendered_markdown=workspace.document.rendered_content or "",
-                    created_at=workspace.document.generated_at,
-                    updated_at=workspace.document.updated_at
+                    created_at=workspace.document.generated_at or utc_now(),
+                    updated_at=workspace.document.updated_at or utc_now()
                 )
                 session.add(doc_entity)
                 entity.active_document_id = doc_entity.id
+
+                # Create initial version entry
+                version_entity = DocumentVersionEntity(
+                    id=str(uuid.uuid4()),
+                    document_id=doc_entity.id,
+                    version_number=1,
+                    sections_json=sections_json,
+                    blog_state_json=doc_state_json,
+                    rendered_markdown=workspace.document.rendered_content or "",
+                    created_at=utc_now()
+                )
+                session.add(version_entity)
 
             session.commit()
             session.refresh(entity)
@@ -149,17 +160,16 @@ class WorkspaceRepository:
             session.close()
 
     def update(self, workspace: Workspace) -> Workspace:
-        """Updates an existing Workspace and its document entity in SQLite database."""
+        """Updates an existing Workspace and creates a new DocumentVersionEntity snapshot."""
         session: Session = self.session_factory()
         try:
-            import json
             entity = session.query(WorkspaceEntity).filter(WorkspaceEntity.id == workspace.id).first()
             if not entity:
                 raise KeyError(f"Workspace '{workspace.id}' not found in database.")
 
             entity.title = workspace.title
             entity.status = workspace.status.value if isinstance(workspace.status, WorkspaceStatus) else str(workspace.status)
-            entity.updated_at = datetime.now(timezone.utc)
+            entity.updated_at = utc_now()
 
             if workspace.document:
                 doc_entity = session.query(DocumentEntity).filter(DocumentEntity.id == workspace.document.id).first()
@@ -178,7 +188,7 @@ class WorkspaceRepository:
                     doc_entity.sections_json = sections_json
                     doc_entity.blog_state_json = doc_state_json
                     doc_entity.rendered_markdown = workspace.document.rendered_content or ""
-                    doc_entity.updated_at = datetime.now(timezone.utc)
+                    doc_entity.updated_at = utc_now()
                 else:
                     doc_entity = DocumentEntity(
                         id=workspace.document.id,
@@ -187,10 +197,23 @@ class WorkspaceRepository:
                         sections_json=sections_json,
                         blog_state_json=doc_state_json,
                         rendered_markdown=workspace.document.rendered_content or "",
-                        created_at=workspace.document.generated_at,
-                        updated_at=datetime.now(timezone.utc)
+                        created_at=workspace.document.generated_at or utc_now(),
+                        updated_at=utc_now()
                     )
                     session.add(doc_entity)
+
+                # Query existing versions count to calculate next version number
+                version_count = session.query(DocumentVersionEntity).filter(DocumentVersionEntity.document_id == workspace.document.id).count()
+                version_entity = DocumentVersionEntity(
+                    id=str(uuid.uuid4()),
+                    document_id=workspace.document.id,
+                    version_number=version_count + 1,
+                    sections_json=sections_json,
+                    blog_state_json=doc_state_json,
+                    rendered_markdown=workspace.document.rendered_content or "",
+                    created_at=utc_now()
+                )
+                session.add(version_entity)
 
                 entity.active_document_id = workspace.document.id
             elif workspace.active_document_id:
@@ -206,8 +229,36 @@ class WorkspaceRepository:
         finally:
             session.close()
 
+    def get_document_versions(self, workspace_id: str) -> List[Dict[str, Any]]:
+        """Retrieves historical document version records for a workspace."""
+        session: Session = self.session_factory()
+        try:
+            entity = session.query(WorkspaceEntity).filter(WorkspaceEntity.id == workspace_id).first()
+            if not entity or not entity.active_document_id:
+                return []
+
+            version_entities = (
+                session.query(DocumentVersionEntity)
+                .filter(DocumentVersionEntity.document_id == entity.active_document_id)
+                .order_by(DocumentVersionEntity.version_number.desc())
+                .all()
+            )
+
+            return [
+                {
+                    "id": v.id,
+                    "document_id": v.document_id,
+                    "version_number": v.version_number,
+                    "rendered_markdown": v.rendered_markdown,
+                    "created_at": v.created_at,
+                }
+                for v in version_entities
+            ]
+        finally:
+            session.close()
+
     def delete(self, workspace_id: str) -> bool:
-        """Deletes Workspace entity by ID (cascading deletes associated documents)."""
+        """Deletes Workspace entity by ID (cascading deletes associated documents and version history)."""
         session: Session = self.session_factory()
         try:
             entity = session.query(WorkspaceEntity).filter(WorkspaceEntity.id == workspace_id).first()

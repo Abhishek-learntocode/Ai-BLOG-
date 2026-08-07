@@ -86,6 +86,18 @@ def render_blog_viewer():
 
         st.markdown("### Full Rendered Document")
         st.markdown(markdown_content)
+
+        # Document Revision History Expander
+        try:
+            ws_service = FrontendWorkspaceService()
+            versions = ws_service.get_document_versions(active_ws["id"])
+            if versions:
+                with st.expander("📜 Revision History (RF8 Persistence)", expanded=False):
+                    st.caption("Each blog generation and section edit snapshot is saved in `document_versions`.")
+                    for v in versions:
+                        st.markdown(f"**Revision #{v.get('version_number', 1)}** — `{v.get('created_at', '')}`")
+        except Exception:
+            pass
     else:
         # Fallback to plain markdown viewer if no structured sections
         with st.container():

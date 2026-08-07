@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from sqlalchemy import Column, String, Text, DateTime, ForeignKey
+from sqlalchemy import Column, String, Text, DateTime, ForeignKey, Integer
 from sqlalchemy.orm import relationship
 from src.persistence.database import Base
 
@@ -38,3 +38,32 @@ class DocumentEntity(Base):
 
     # Relationship back to workspace
     workspace = relationship("WorkspaceEntity", back_populates="documents")
+    # One-to-many relationship with historical versions
+    versions = relationship("DocumentVersionEntity", back_populates="document", cascade="all, delete-orphan")
+
+
+class DocumentVersionEntity(Base):
+    """SQLAlchemy ORM entity for historical Document Revisions table."""
+    __tablename__ = "document_versions"
+
+    id = Column(String, primary_key=True, index=True)
+    document_id = Column(String, ForeignKey("documents.id", ondelete="CASCADE"), nullable=False, index=True)
+    version_number = Column(Integer, nullable=False, default=1)
+    sections_json = Column(Text, nullable=True)
+    blog_state_json = Column(Text, nullable=True)
+    rendered_markdown = Column(Text, nullable=False, default="")
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    # Relationship back to document
+    document = relationship("DocumentEntity", back_populates="versions")
+
+
+class WorkflowCheckpointEntity(Base):
+    """SQLAlchemy ORM entity for LangGraph-compatible state checkpoints."""
+    __tablename__ = "workflow_checkpoints"
+
+    id = Column(String, primary_key=True, index=True)
+    thread_id = Column(String, nullable=False, index=True)
+    checkpoint_id = Column(String, nullable=False, index=True)
+    state_json = Column(Text, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)

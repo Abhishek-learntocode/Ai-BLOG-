@@ -1,23 +1,18 @@
-import logging
 from typing import Optional
-from langchain_ollama import ChatOllama
-from src.config import Config
 from src.state.blog_state import BlogState
-from src.blog_models import SectionStatus
-from src.prompts.section_writer_prompt import section_writer_prompt
+from src.shared.logging import get_logger
+from src.shared.models.blog_models import SectionStatus
+from src.shared.protocols import LLMClientProtocol
+from src.writer.section_writer_prompt import section_writer_prompt
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 
 class BlogWriter:
-    """V5 BlogWriter component iterating over state.blueprint.sections to generate content section-by-section."""
+    """BlogWriter component generating content section-by-section via LLMClientProtocol."""
 
-    def __init__(self, model_name: str = Config.MODEL_NAME, base_url: str = Config.OLLAMA_BASE_URL):
-        self.llm = ChatOllama(
-            model=model_name,
-            base_url=base_url,
-            temperature=0.7
-        )
+    def __init__(self, llm: LLMClientProtocol):
+        self.llm = llm
         self.chain = section_writer_prompt | self.llm
 
     def write(self, state: BlogState) -> BlogState:

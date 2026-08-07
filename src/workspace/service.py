@@ -1,12 +1,12 @@
-import logging
-from datetime import datetime, timezone
 from typing import List, Optional
 from src.workspace.models import Workspace, WorkspaceStatus, Document, DocumentType, Section
-from src.workspace.repository import WorkspaceRepository
-from src.orchestration.blog_service import BlogService
+from src.shared.protocols import WorkspaceRepositoryProtocol
+from src.shared.logging import get_logger
+from src.shared.utils import utc_now
+from src.workflow.blog_service import BlogService
 from src.api.schemas import GenerateBlogRequest
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 
 class WorkspaceService:
@@ -14,11 +14,11 @@ class WorkspaceService:
 
     def __init__(
         self,
-        repository: Optional[WorkspaceRepository] = None,
-        blog_service: Optional[BlogService] = None
+        repository: WorkspaceRepositoryProtocol,
+        blog_service: BlogService,
     ):
-        self.repository = repository or WorkspaceRepository()
-        self.blog_service = blog_service or BlogService()
+        self.repository = repository
+        self.blog_service = blog_service
 
     def create_workspace(self, title: Optional[str] = None) -> Workspace:
         """Creates a new workspace."""
@@ -49,7 +49,7 @@ class WorkspaceService:
 
         # Update status to GENERATING
         workspace.status = WorkspaceStatus.GENERATING
-        workspace.updated_at = datetime.now(timezone.utc)
+        workspace.updated_at = utc_now()
         self.repository.update(workspace)
 
         try:
@@ -79,8 +79,8 @@ class WorkspaceService:
                 sections=sections,
                 state=blog_state,
                 rendered_content=markdown_content,
-                generated_at=datetime.now(timezone.utc),
-                updated_at=datetime.now(timezone.utc)
+                generated_at=utc_now(),
+                updated_at=utc_now()
             )
 
             workspace.document = document
@@ -88,12 +88,16 @@ class WorkspaceService:
             if workspace.title in ("Untitled Workspace", "New Workspace") or not workspace.title.strip():
                 workspace.title = doc_title
             workspace.status = WorkspaceStatus.READY
-            workspace.updated_at = datetime.now(timezone.utc)
+            workspace.updated_at = utc_now()
             return self.repository.update(workspace)
 
         except Exception as exc:
             logger.error(f"Generation failed for workspace '{workspace_id}': {exc}")
             workspace.status = WorkspaceStatus.FAILED
-            workspace.updated_at = datetime.now(timezone.utc)
+            workspace.updated_at = utc_now()
             self.repository.update(workspace)
             raise exc
+
+    def get_document_versions(self, workspace_id: str) -> List[dict]:
+        """Retrieves document revision history for a workspace."""
+        return self.repository.get_document_versions(workspace_id)

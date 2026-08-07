@@ -49,3 +49,7 @@ class FrontendWorkspaceService:
             "instruction": instruction
         }
         return self.api_client.post(f"/api/v1/workspaces/{workspace_id}/sections/{section_id}/edit", json_data=payload)
+
+    def get_document_versions(self, workspace_id: str) -> List[Dict[str, Any]]:
+        """Calls GET /api/v1/workspaces/{workspace_id}/versions."""
+        return self.api_client.get(f"/api/v1/workspaces/{workspace_id}/versions")

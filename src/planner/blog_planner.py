@@ -1,20 +1,15 @@
 from typing import Optional
-from langchain_ollama import ChatOllama
-from src.config import Config
 from src.state.blog_state import BlogState
-from src.blog_models import BlogBlueprint, SectionStatus
-from src.prompts.planner_prompt import planner_prompt
+from src.shared.models.blog_models import BlogBlueprint, SectionStatus
+from src.shared.protocols import LLMClientProtocol
+from src.planner.planner_prompt import planner_prompt
 
 
 class BlogPlanner:
-    """V5 BlogPlanner component accepting BlogState and populating state.blueprint."""
+    """BlogPlanner component accepting BlogState and populating state.blueprint via LLMClientProtocol."""
 
-    def __init__(self, model_name: str = Config.MODEL_NAME, base_url: str = Config.OLLAMA_BASE_URL):
-        self.llm = ChatOllama(
-            model=model_name,
-            base_url=base_url,
-            temperature=0.7
-        )
+    def __init__(self, llm: LLMClientProtocol):
+        self.llm = llm
         self.structured_llm = self.llm.with_structured_output(BlogBlueprint)
         self.chain = planner_prompt | self.structured_llm
 

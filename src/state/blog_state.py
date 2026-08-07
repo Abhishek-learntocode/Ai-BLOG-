@@ -1,7 +1,7 @@
 from typing import Optional, Dict, Any
 from pydantic import BaseModel, Field
 from src.api.schemas import GenerateBlogRequest
-from src.blog_models import BlogBlueprint
+from src.shared.models.blog_models import BlogBlueprint
 from src.research.research_models import ResearchContext
 
 

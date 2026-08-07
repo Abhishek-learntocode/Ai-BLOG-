@@ -1,23 +1,18 @@
-import logging
 from typing import Dict, Any, Optional
-from langchain_ollama import ChatOllama
-from src.config import Config
+from src.shared.logging import get_logger
+from src.shared.protocols import LLMClientProtocol
 from src.editing.models.edit_request import EditOperation
 from src.editing.services.prompt_builder import PromptBuilder
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 
 class SectionEditor:
-    """SectionEditor component calling Ollama LLM to perform section editing."""
+    """SectionEditor component performing section editing via LLMClientProtocol."""
 
-    def __init__(self, model_name: str = Config.MODEL_NAME, base_url: str = Config.OLLAMA_BASE_URL):
-        self.llm = ChatOllama(
-            model=model_name,
-            base_url=base_url,
-            temperature=0.7
-        )
-        self.prompt_builder = PromptBuilder()
+    def __init__(self, llm: LLMClientProtocol, prompt_builder: Optional[PromptBuilder] = None):
+        self.llm = llm
+        self.prompt_builder = prompt_builder or PromptBuilder()
         self.chain = self.prompt_builder.build_prompt_template() | self.llm
 
     def edit_section(self, context: Dict[str, Any], operation: EditOperation, instruction: Optional[str] = None) -> str:
