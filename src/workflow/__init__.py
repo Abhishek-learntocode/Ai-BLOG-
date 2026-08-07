@@ -1,6 +1,17 @@
 """
-Workflow and Orchestration Package for AI Blog Agent.
-Encapsulates framework-agnostic pipeline step definitions and execution sequencing.
+LangGraph workflow orchestration sub-package for AI Blog Agent (V13.1).
+Exposes graph builders, compilers, checkpointer abstraction, and BlogService entry point.
 """
 
-__version__ = "1.0.0"
+from src.workflow.blog_service import BlogService
+from src.workflow.builder import build_blog_graph
+from src.workflow.graph import compile_blog_graph, create_blog_graph
+from src.workflow.checkpointer import get_checkpointer
+
+__all__ = [
+    "BlogService",
+    "build_blog_graph",
+    "compile_blog_graph",
+    "create_blog_graph",
+    "get_checkpointer",
+]

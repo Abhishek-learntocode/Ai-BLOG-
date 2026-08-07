@@ -14,21 +14,21 @@ from src.writer.markdown_assembler import MarkdownAssembler
 from src.editing.services.context_builder import ContextBuilder
 from src.editing.editor.section_editor import SectionEditor
 from src.editing.renderer.markdown_renderer import MarkdownRenderer
-from src.workflow.steps import (
-    ResearchStep,
-    PlanningStep,
-    WritingStep,
-    AssemblyStep,
-    PersistenceStep,
+from src.workflow.nodes import (
+    ResearchNode,
+    PlanningNode,
+    WritingNode,
+    AssemblyNode,
+    PersistenceNode,
 )
-from src.workflow.blog_workflow import BlogWorkflow
+from src.workflow.graph import create_blog_graph
 from src.workflow.blog_service import BlogService
 from src.workspace.service import WorkspaceService
 from src.editing.services.editing_service import EditingService
 
 
 class Container:
-    """Composition Root owning all singleton dependencies, workflow steps, and service wiring."""
+    """Composition Root owning all singleton dependencies, workflow nodes, compiled graph, and service wiring."""
 
     def __init__(self):
         # Infrastructure Providers
@@ -46,25 +46,25 @@ class Container:
         self.section_editor = SectionEditor(llm=self.llm_client)
         self.markdown_renderer = MarkdownRenderer()
 
-        # Workflow Steps
-        self.research_step = ResearchStep(research_engine=self.research_engine)
-        self.planning_step = PlanningStep(planner=self.blog_planner)
-        self.writing_step = WritingStep(writer=self.blog_writer)
-        self.assembly_step = AssemblyStep(assembler=self.markdown_assembler)
-        self.persistence_step = PersistenceStep()
+        # LangGraph Thin Orchestration Nodes
+        self.research_node = ResearchNode(research_engine=self.research_engine)
+        self.planning_node = PlanningNode(planner=self.blog_planner)
+        self.writing_node = WritingNode(writer=self.blog_writer)
+        self.assembly_node = AssemblyNode(assembler=self.markdown_assembler)
+        self.persistence_node = PersistenceNode()
 
-        # Workflow Engine
-        self.blog_workflow = BlogWorkflow(
-            research_step=self.research_step,
-            planning_step=self.planning_step,
-            writing_step=self.writing_step,
-            assembly_step=self.assembly_step,
-            persistence_step=self.persistence_step,
+        # Singleton Compiled LangGraph StateGraph Execution Engine
+        self.blog_graph = create_blog_graph(
+            research_node=self.research_node,
+            planning_node=self.planning_node,
+            writing_node=self.writing_node,
+            assembly_node=self.assembly_node,
+            persistence_node=self.persistence_node,
         )
 
         # High-Level Application Services
         self.blog_service = BlogService(
-            workflow=self.blog_workflow,
+            graph=self.blog_graph,
         )
 
         self.workspace_service = WorkspaceService(
