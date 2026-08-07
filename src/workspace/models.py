@@ -30,8 +30,9 @@ class Section(BaseModel):
 
 
 class Document(BaseModel):
-    """Represents the generated document artifact owned by a workspace."""
+    """Represents an independent blog document artifact owned by a workspace."""
     id: str = Field(default_factory=lambda: str(uuid.uuid4()), description="Unique document ID.")
+    title: str = Field(default="Untitled Blog", description="Title of the blog document.")
     workspace_id: Optional[str] = Field(default=None, description="ID of owning workspace.")
     type: DocumentType = Field(default=DocumentType.BLOG, description="Document type.")
     sections: List[Section] = Field(default_factory=list, description="Structured sections list (source of truth).")
@@ -43,14 +44,15 @@ class Document(BaseModel):
 
 
 class Workspace(BaseModel):
-    """Represents a writing workspace session."""
+    """Represents a writing workspace session owning multiple independent blog documents."""
     id: str = Field(default_factory=lambda: str(uuid.uuid4()), description="Unique workspace ID.")
     title: str = Field(default="Untitled Workspace", description="Title of the workspace.")
     status: WorkspaceStatus = Field(default=WorkspaceStatus.CREATED, description="Workspace status.")
     active_document_id: Optional[str] = Field(default=None, description="ID of active document artifact.")
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc), description="Creation timestamp.")
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc), description="Last update timestamp.")
-    document: Optional[Document] = Field(default=None, description="Associated document artifact.")
+    documents: List[Document] = Field(default_factory=list, description="Collection of independent blog documents.")
+    document: Optional[Document] = Field(default=None, description="Active document artifact for backward compatibility.")
 
 
 class CreateWorkspaceRequest(BaseModel):

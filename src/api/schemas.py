@@ -42,6 +42,7 @@ class GenerateBlogResponse(BaseModel):
     """Response model for generated blog post."""
     title: str = Field(description="Title of the generated blog post.")
     markdown: str = Field(description="Full Markdown content of the blog post.")
+    execution_timeline: Optional[Any] = Field(default=None, description="Lightweight node execution timeline.")
 
 
 class HealthResponse(BaseModel):

@@ -7,6 +7,8 @@ from src.workflow.nodes.research_node import ResearchNode
 from src.workflow.nodes.planning_node import PlanningNode
 from src.workflow.nodes.writing_node import WritingNode
 from src.workflow.nodes.assembly_node import AssemblyNode
+from src.workflow.nodes.validation_node import ValidationNode
+from src.workflow.nodes.repair_node import RepairNode
 from src.workflow.nodes.persistence_node import PersistenceNode
 
 __all__ = [
@@ -14,5 +16,7 @@ __all__ = [
     "PlanningNode",
     "WritingNode",
     "AssemblyNode",
+    "ValidationNode",
+    "RepairNode",
     "PersistenceNode",
 ]

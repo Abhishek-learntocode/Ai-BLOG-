@@ -1,4 +1,4 @@
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any, Generator
 from frontend.services.api_client import APIClient
 
 
@@ -41,6 +41,23 @@ class FrontendWorkspaceService:
             }
         }
         return self.api_client.post(f"/api/v1/workspaces/{workspace_id}/generate", json_data=payload)
+
+    def generate_blog_stream(self, workspace_id: str, query: str, config: Optional[dict] = None) -> Generator[Dict[str, Any], None, None]:
+        """Calls POST /api/v1/workspaces/{workspace_id}/generate/stream yielding real-time SSE chunks."""
+        if not query or not query.strip():
+            raise ValueError("Query topic cannot be empty.")
+
+        payload = {
+            "query": query.strip(),
+            "config": config or {
+                "tone": "Professional",
+                "word_count": 2000,
+                "target_audience": "Software Engineers",
+                "language": "English",
+                "format": "Markdown"
+            }
+        }
+        return self.api_client.post_sse_stream(f"/api/v1/workspaces/{workspace_id}/generate/stream", json_data=payload)
 
     def edit_section(self, workspace_id: str, section_id: str, operation: str = "IMPROVE", instruction: Optional[str] = None) -> Dict[str, Any]:
         """Calls POST /api/v1/workspaces/{workspace_id}/sections/{section_id}/edit."""

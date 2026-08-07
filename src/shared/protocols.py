@@ -113,3 +113,20 @@ class MarkdownRendererProtocol(Protocol):
 
     def render(self, sections: List[Any], title: str = "") -> str:
         ...
+
+
+@runtime_checkable
+class BlogValidatorProtocol(Protocol):
+    """Interface for blog quality & requirement validation components."""
+
+    def validate(self, state: Any) -> Any:
+        ...
+
+
+@runtime_checkable
+class BlogRepairerProtocol(Protocol):
+    """Interface for targeted blog section repair components."""
+
+    def repair(self, state: Any) -> Any:
+        ...
+

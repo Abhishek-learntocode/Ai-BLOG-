@@ -75,6 +75,30 @@ def generate_blog_for_workspace(
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Workspace generation error: {str(exc)}")
 
 
+@router.post("/workspaces/{workspace_id}/generate/stream", status_code=status.HTTP_200_OK)
+@router.post("/api/v1/workspaces/{workspace_id}/generate/stream", status_code=status.HTTP_200_OK)
+async def generate_blog_for_workspace_stream(
+    workspace_id: str,
+    request: GenerateBlogRequest,
+    service: WorkspaceService = Depends(get_workspace_service)
+):
+    """Streams real-time blog generation updates for specified workspace via SSE."""
+    from fastapi.responses import StreamingResponse
+    import json
+
+    async def sse_generator():
+        try:
+            async for update in service.generate_blog_for_workspace_stream(workspace_id, request):
+                yield f"data: {json.dumps(update)}\n\n"
+        except KeyError as key_err:
+            yield f"data: {json.dumps({'event': 'error', 'detail': str(key_err)})}\n\n"
+        except Exception as exc:
+            yield f"data: {json.dumps({'event': 'error', 'detail': str(exc)})}\n\n"
+
+    return StreamingResponse(sse_generator(), media_type="text/event-stream")
+
+
+
 @router.get("/workspaces/{workspace_id}/versions", status_code=status.HTTP_200_OK)
 @router.get("/api/v1/workspaces/{workspace_id}/versions", status_code=status.HTTP_200_OK)
 def get_workspace_document_versions(

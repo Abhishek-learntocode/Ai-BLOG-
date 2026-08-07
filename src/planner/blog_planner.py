@@ -3,6 +3,7 @@ from src.state.blog_state import BlogState
 from src.shared.models.blog_models import BlogBlueprint, SectionStatus
 from src.shared.protocols import LLMClientProtocol
 from src.planner.planner_prompt import planner_prompt
+from src.workflow.blog_service import emit_progress
 
 
 class BlogPlanner:
@@ -18,6 +19,8 @@ class BlogPlanner:
         if not state or not state.query:
             raise ValueError("BlogState query cannot be empty.")
 
+        emit_progress("Analyzing user requirements & research findings...", node="Planning")
+
         # Extract generation configuration preferences
         req = state.request
         config = req.config if (req and req.config) else None
@@ -32,6 +35,8 @@ class BlogPlanner:
             if state.research_context
             else "No research context provided."
         )
+
+        emit_progress("Generating structured blog blueprint and section outline...", node="Planning")
 
         blueprint: BlogBlueprint = self.chain.invoke({
             "query": state.query.strip(),
@@ -52,6 +57,8 @@ class BlogPlanner:
             if not sec.id:
                 sec.id = f"section-{idx}"
             sec.status = SectionStatus.PENDING
+
+        emit_progress(f"Blog outline created: '{blueprint.title}' with {len(blueprint.sections)} planned sections.", node="Planning")
 
         state.blueprint = blueprint
         return state

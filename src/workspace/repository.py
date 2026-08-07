@@ -18,65 +18,77 @@ class WorkspaceRepository:
     def __init__(self, session_factory=SessionLocal):
         self.session_factory = session_factory
 
-    def _entity_to_domain(self, entity: WorkspaceEntity) -> Workspace:
-        """Converts ORM WorkspaceEntity to domain Workspace model, strongly parsing BlogState and Sections."""
-        doc_domain: Optional[Document] = None
+    def _doc_entity_to_domain(self, doc_entity: DocumentEntity) -> Document:
+        """Helper converting ORM DocumentEntity to domain Document model."""
+        blog_state: Optional[BlogState] = None
+        if doc_entity.blog_state_json and doc_entity.blog_state_json.strip():
+            try:
+                blog_state = BlogState.model_validate_json(doc_entity.blog_state_json)
+            except Exception as exc:
+                logger.error(f"Failed to deserialize BlogState JSON for document '{doc_entity.id}': {exc}")
 
-        # Find active document or latest document associated with workspace
-        doc_entity: Optional[DocumentEntity] = None
-        if entity.documents:
-            if entity.active_document_id:
-                doc_entity = next((d for d in entity.documents if d.id == entity.active_document_id), None)
-            if not doc_entity:
-                doc_entity = entity.documents[-1]
+        sections: List[Section] = []
+        if doc_entity.sections_json and doc_entity.sections_json.strip():
+            try:
+                sec_list = json.loads(doc_entity.sections_json)
+                sections = [Section.model_validate(s) for s in sec_list]
+            except Exception as exc:
+                logger.error(f"Failed to deserialize sections_json for document '{doc_entity.id}': {exc}")
 
-        if doc_entity:
-            blog_state: Optional[BlogState] = None
-            if doc_entity.blog_state_json and doc_entity.blog_state_json.strip():
-                try:
-                    blog_state = BlogState.model_validate_json(doc_entity.blog_state_json)
-                except Exception as exc:
-                    logger.error(f"Failed to deserialize BlogState JSON for document '{doc_entity.id}': {exc}")
-
-            sections: List[Section] = []
-            if doc_entity.sections_json and doc_entity.sections_json.strip():
-                try:
-                    sec_list = json.loads(doc_entity.sections_json)
-                    sections = [Section.model_validate(s) for s in sec_list]
-                except Exception as exc:
-                    logger.error(f"Failed to deserialize sections_json for document '{doc_entity.id}': {exc}")
-
-            # Fallback to blueprint sections if sections is empty
-            if not sections and blog_state and blog_state.blueprint:
-                for idx, sec in enumerate(blog_state.blueprint.sections, 1):
-                    sections.append(
-                        Section(
-                            id=sec.id or f"section-{idx}",
-                            title=sec.heading,
-                            content=sec.generated_content,
-                            order=idx
-                        )
+        if not sections and blog_state and blog_state.blueprint:
+            for idx, sec in enumerate(blog_state.blueprint.sections, 1):
+                sections.append(
+                    Section(
+                        id=sec.id or f"section-{idx}",
+                        title=sec.heading,
+                        content=sec.generated_content,
+                        order=idx
                     )
+                )
 
-            doc_domain = Document(
-                id=doc_entity.id,
-                workspace_id=doc_entity.workspace_id,
-                type=DocumentType(doc_entity.type) if doc_entity.type else DocumentType.BLOG,
-                sections=sections,
-                state=blog_state,
-                rendered_content=doc_entity.rendered_markdown or "",
-                generated_at=doc_entity.created_at,
-                updated_at=doc_entity.updated_at
-            )
+        doc_title = (
+            blog_state.blueprint.title
+            if (blog_state and blog_state.blueprint and blog_state.blueprint.title)
+            else (blog_state.query if (blog_state and blog_state.query) else "Untitled Blog")
+        )
+
+        return Document(
+            id=doc_entity.id,
+            title=doc_title,
+            workspace_id=doc_entity.workspace_id,
+            type=DocumentType(doc_entity.type) if doc_entity.type else DocumentType.BLOG,
+            sections=sections,
+            state=blog_state,
+            rendered_content=doc_entity.rendered_markdown or "",
+            generated_at=doc_entity.created_at,
+            updated_at=doc_entity.updated_at
+        )
+
+    def _entity_to_domain(self, entity: WorkspaceEntity) -> Workspace:
+        """Converts ORM WorkspaceEntity to domain Workspace model with full multi-document collection."""
+        documents_domain: List[Document] = []
+        active_doc_domain: Optional[Document] = None
+
+        if entity.documents:
+            # Map all document entities to domain models
+            documents_domain = [self._doc_entity_to_domain(d) for d in entity.documents]
+            # Order documents by updated_at descending (newest updated first)
+            documents_domain.sort(key=lambda d: d.updated_at, reverse=True)
+
+            if entity.active_document_id:
+                active_doc_domain = next((d for d in documents_domain if d.id == entity.active_document_id), None)
+            if not active_doc_domain and documents_domain:
+                active_doc_domain = documents_domain[0]
 
         return Workspace(
             id=entity.id,
             title=entity.title,
             status=WorkspaceStatus(entity.status) if entity.status else WorkspaceStatus.CREATED,
-            active_document_id=entity.active_document_id,
+            active_document_id=entity.active_document_id or (active_doc_domain.id if active_doc_domain else None),
             created_at=entity.created_at,
             updated_at=entity.updated_at,
-            document=doc_domain
+            documents=documents_domain,
+            document=active_doc_domain
         )
 
     def create(self, workspace: Workspace) -> Workspace:
@@ -93,29 +105,26 @@ class WorkspaceRepository:
             )
             session.add(entity)
 
-            if workspace.document:
-                doc_state_json = (
-                    workspace.document.state.model_dump_json()
-                    if workspace.document.state
-                    else None
-                )
-                sections_json = (
-                    json.dumps([s.model_dump(mode="json") for s in workspace.document.sections])
-                    if workspace.document.sections
-                    else None
-                )
+            # Persist initial document list or primary active document
+            target_docs = workspace.documents if workspace.documents else ([workspace.document] if workspace.document else [])
+            for doc in target_docs:
+                if not doc:
+                    continue
+                doc_state_json = doc.state.model_dump_json() if doc.state else None
+                sections_json = json.dumps([s.model_dump(mode="json") for s in doc.sections]) if doc.sections else None
                 doc_entity = DocumentEntity(
-                    id=workspace.document.id,
+                    id=doc.id,
                     workspace_id=workspace.id,
-                    type=workspace.document.type.value if isinstance(workspace.document.type, DocumentType) else str(workspace.document.type),
+                    type=doc.type.value if isinstance(doc.type, DocumentType) else str(doc.type),
                     sections_json=sections_json,
                     blog_state_json=doc_state_json,
-                    rendered_markdown=workspace.document.rendered_content or "",
-                    created_at=workspace.document.generated_at or utc_now(),
-                    updated_at=workspace.document.updated_at or utc_now()
+                    rendered_markdown=doc.rendered_content or "",
+                    created_at=doc.generated_at or utc_now(),
+                    updated_at=doc.updated_at or utc_now()
                 )
                 session.add(doc_entity)
-                entity.active_document_id = doc_entity.id
+                if not entity.active_document_id:
+                    entity.active_document_id = doc_entity.id
 
                 # Create initial version entry
                 version_entity = DocumentVersionEntity(
@@ -124,7 +133,7 @@ class WorkspaceRepository:
                     version_number=1,
                     sections_json=sections_json,
                     blog_state_json=doc_state_json,
-                    rendered_markdown=workspace.document.rendered_content or "",
+                    rendered_markdown=doc.rendered_content or "",
                     created_at=utc_now()
                 )
                 session.add(version_entity)
@@ -151,10 +160,10 @@ class WorkspaceRepository:
             session.close()
 
     def list(self) -> List[Workspace]:
-        """Lists all Workspace domain models ordered by created_at descending."""
+        """Lists all Workspace domain models ordered by updated_at descending."""
         session: Session = self.session_factory()
         try:
-            entities = session.query(WorkspaceEntity).order_by(WorkspaceEntity.created_at.desc()).all()
+            entities = session.query(WorkspaceEntity).order_by(WorkspaceEntity.updated_at.desc()).all()
             return [self._entity_to_domain(e) for e in entities]
         finally:
             session.close()
@@ -171,52 +180,46 @@ class WorkspaceRepository:
             entity.status = workspace.status.value if isinstance(workspace.status, WorkspaceStatus) else str(workspace.status)
             entity.updated_at = utc_now()
 
-            if workspace.document:
-                doc_entity = session.query(DocumentEntity).filter(DocumentEntity.id == workspace.document.id).first()
-                doc_state_json = (
-                    workspace.document.state.model_dump_json()
-                    if workspace.document.state
-                    else None
-                )
-                sections_json = (
-                    json.dumps([s.model_dump(mode="json") for s in workspace.document.sections])
-                    if workspace.document.sections
-                    else None
-                )
+            target_docs = workspace.documents if workspace.documents else ([workspace.document] if workspace.document else [])
+            for doc in target_docs:
+                if not doc:
+                    continue
+                doc_entity = session.query(DocumentEntity).filter(DocumentEntity.id == doc.id).first()
+                doc_state_json = doc.state.model_dump_json() if doc.state else None
+                sections_json = json.dumps([s.model_dump(mode="json") for s in doc.sections]) if doc.sections else None
 
                 if doc_entity:
                     doc_entity.sections_json = sections_json
                     doc_entity.blog_state_json = doc_state_json
-                    doc_entity.rendered_markdown = workspace.document.rendered_content or ""
+                    doc_entity.rendered_markdown = doc.rendered_content or ""
                     doc_entity.updated_at = utc_now()
                 else:
                     doc_entity = DocumentEntity(
-                        id=workspace.document.id,
+                        id=doc.id,
                         workspace_id=workspace.id,
-                        type=workspace.document.type.value if isinstance(workspace.document.type, DocumentType) else str(workspace.document.type),
+                        type=doc.type.value if isinstance(doc.type, DocumentType) else str(doc.type),
                         sections_json=sections_json,
                         blog_state_json=doc_state_json,
-                        rendered_markdown=workspace.document.rendered_content or "",
-                        created_at=workspace.document.generated_at or utc_now(),
+                        rendered_markdown=doc.rendered_content or "",
+                        created_at=doc.generated_at or utc_now(),
                         updated_at=utc_now()
                     )
                     session.add(doc_entity)
 
-                # Query existing versions count to calculate next version number
-                version_count = session.query(DocumentVersionEntity).filter(DocumentVersionEntity.document_id == workspace.document.id).count()
+                # Create version snapshot for this document update
+                version_count = session.query(DocumentVersionEntity).filter(DocumentVersionEntity.document_id == doc.id).count()
                 version_entity = DocumentVersionEntity(
                     id=str(uuid.uuid4()),
-                    document_id=workspace.document.id,
+                    document_id=doc.id,
                     version_number=version_count + 1,
                     sections_json=sections_json,
                     blog_state_json=doc_state_json,
-                    rendered_markdown=workspace.document.rendered_content or "",
+                    rendered_markdown=doc.rendered_content or "",
                     created_at=utc_now()
                 )
                 session.add(version_entity)
 
-                entity.active_document_id = workspace.document.id
-            elif workspace.active_document_id:
+            if workspace.active_document_id:
                 entity.active_document_id = workspace.active_document_id
 
             session.commit()
@@ -230,7 +233,7 @@ class WorkspaceRepository:
             session.close()
 
     def get_document_versions(self, workspace_id: str) -> List[Dict[str, Any]]:
-        """Retrieves historical document version records for a workspace."""
+        """Retrieves historical document version records for active document in workspace."""
         session: Session = self.session_factory()
         try:
             entity = session.query(WorkspaceEntity).filter(WorkspaceEntity.id == workspace_id).first()

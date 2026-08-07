@@ -1,14 +1,15 @@
 import streamlit as st
 from frontend.services.workspace_service import FrontendWorkspaceService
 from frontend.services.blog_service import FrontendBlogService
+from frontend.components.execution_timeline import render_execution_timeline
 from frontend.utils.session import reset_blog_state
 
 
 def render_query_form():
-    """Renders the blog query input form with V9 Workspace support."""
+    """Renders the blog query input form with V9 Workspace support and seamless, jitter-free real-time SSE progress streaming."""
     st.subheader("Generate a Configurable Blog Post")
     active_ws_id = st.session_state.get("active_workspace_id")
-    
+
     with st.form("blog_query_form"):
         query_input = st.text_input(
             "Enter Blog Topic or Query",
@@ -70,24 +71,67 @@ def render_query_form():
         st.session_state.language = language
         st.session_state.format = fmt
         st.session_state.is_loading = True
+        st.session_state.active_milestone = "Starting LangGraph pipeline..."
         reset_blog_state()
 
-        # Trigger generation
-        try:
-            if active_ws_id:
-                ws_service = FrontendWorkspaceService()
-                updated_ws = ws_service.generate_blog(active_ws_id, st.session_state.query, config=config)
-                st.session_state.active_workspace = updated_ws
-                doc = updated_ws.get("document", {})
-                st.session_state.blog_title = updated_ws.get("title", st.session_state.query)
-                st.session_state.blog_markdown = doc.get("rendered_content", "") if doc else ""
-            else:
-                service = FrontendBlogService()
-                response_data = service.generate_blog(st.session_state.query, config=config)
-                st.session_state.blog_title = response_data.get("title", st.session_state.query)
-                st.session_state.blog_markdown = response_data.get("markdown", "")
-        except Exception as exc:
-            st.session_state.error = f"Failed to generate blog post: {str(exc)}"
-        finally:
-            st.session_state.is_loading = False
-            st.rerun()
+        # Single persistent status block for seamless, jitter-free UI updates
+        with st.status("⏱️ Processing LangGraph Workflow...", expanded=True) as status_box:
+            # 1. Dedicated inline milestone text placeholder (updates smoothly in-place without layout tearing)
+            milestone_placeholder = st.empty()
+            milestone_placeholder.markdown("💡 **Progress Milestone:** `Starting LangGraph pipeline...`", help="Live business progress")
+
+            # 2. Dedicated timeline expanders container (only re-renders when a node completes)
+            timeline_placeholder = st.empty()
+            with timeline_placeholder.container():
+                render_execution_timeline(
+                    timeline=st.session_state.execution_timeline,
+                    is_running=True,
+                    active_milestone=st.session_state.active_milestone
+                )
+
+            # Trigger real-time SSE streaming generation
+            try:
+                if active_ws_id:
+                    ws_service = FrontendWorkspaceService()
+                    stream_generator = ws_service.generate_blog_stream(active_ws_id, st.session_state.query, config=config)
+                else:
+                    service = FrontendBlogService()
+                    stream_generator = service.generate_blog_stream(st.session_state.query, config=config)
+
+                for chunk in stream_generator:
+                    if chunk.get("event") == "error":
+                        raise RuntimeError(chunk.get("detail", "Streaming error"))
+                    elif chunk.get("event") == "progress_update":
+                        milestone = chunk.get("milestone", "")
+                        st.session_state.active_milestone = milestone
+                        # Update ONLY the inline milestone text in-place (silky smooth, zero shaking!)
+                        milestone_placeholder.markdown(f"💡 **Progress Milestone:** `{milestone}`")
+                        status_box.update(label=f"⚡ {milestone}", state="running")
+                    elif chunk.get("event") == "node_complete":
+                        if chunk.get("execution_timeline"):
+                            st.session_state.execution_timeline = chunk.get("execution_timeline")
+                        if chunk.get("markdown"):
+                            st.session_state.blog_markdown = chunk.get("markdown")
+                        if chunk.get("title"):
+                            st.session_state.blog_title = chunk.get("title")
+
+                        # Re-render node expander timeline container ONCE per completed node
+                        with timeline_placeholder.container():
+                            render_execution_timeline(
+                                timeline=st.session_state.execution_timeline,
+                                is_running=True,
+                                active_milestone=st.session_state.active_milestone
+                            )
+
+                status_box.update(label="✅ LangGraph Workflow Complete!", state="complete")
+
+                # Finalize workspace state if running in active workspace mode
+                if active_ws_id:
+                    ws_service = FrontendWorkspaceService()
+                    st.session_state.active_workspace = ws_service.get_workspace(active_ws_id)
+
+            except Exception as exc:
+                st.session_state.error = f"Failed to generate blog post: {str(exc)}"
+            finally:
+                st.session_state.is_loading = False
+                st.rerun()
