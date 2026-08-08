@@ -8,7 +8,13 @@ env/
 __pycache__/
 *.py[cod]
 *$py.class
-
+src(2).zip
+src_prev.zip
+src.zip
+frontend(2).zip
+frontend.zip
+.json
+.md
 # Environment files
 .env
 .env.local
@@ -34,3 +40,17 @@ architecture-intelligence/
 knowledge/
 knowledge_src/
 knowledge_frontend/
+eval/
+C:\Users\Abhishek\IIITH\IITH\PROJECTS\working\AI_BLOG_AGENT\extractor
+extractor_results/
+logs/
+output/
+scratch/
+tests/
+
+
+
+# Logs
+logs/
+*.log
+.aider*
