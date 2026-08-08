@@ -1,56 +1,27 @@
-# Virtual Environment
-.venv/
-venv/
-ENV/
-env/
+# Ignore all files except those listed below
 
-# Python cache & bytecode
+# Exclude specific directories
+/src/
+/frontend/
+
+# Ignore Python cache files
 __pycache__/
-*.py[cod]
-*$py.class
-src(2).zip
-src_prev.zip
-src.zip
-frontend(2).zip
-frontend.zip
-.json
-.md
-# Environment files
-.env
-.env.local
+*.pyc
+*.pyo
+*.pyd
 
-# IDE & Editor files
-.vscode/
+# Ignore build and distribution files
+dist/
+build/
+*.egg-info/
+
+# Ignore IDE-specific files
 .idea/
-*.swp
-*.swo
+.vscode/
 
-# Operating System files
-.DS_Store
-Thumbs.db
-
-# Generated outputs & database
-output/*.md
-!output/.gitkeep
-blog_agent.db
-
-# Refactoring Context & Architecture Intelligence
-context/
-architecture-intelligence/
-knowledge/
-knowledge_src/
-knowledge_frontend/
-eval/
-C:\Users\Abhishek\IIITH\IITH\PROJECTS\working\AI_BLOG_AGENT\extractor
-extractor_results/
-logs/
-output/
-scratch/
-tests/
-
-
-
-# Logs
-logs/
+# Ignore log files
 *.log
-.aider*
+
+# Ignore temporary files
+*.tmp
+*.swp
