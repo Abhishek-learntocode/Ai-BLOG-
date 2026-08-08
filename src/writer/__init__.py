@@ -1,3 +1,0 @@
-"""
-Writer package.
-"""

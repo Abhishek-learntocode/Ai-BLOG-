@@ -7,6 +7,7 @@ class Config:
     
     OLLAMA_BASE_URL: str = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
     MODEL_NAME: str = os.getenv("MODEL_NAME", "qwen2.5:3b")
+    OLLAMA_MODEL: str = os.getenv("OLLAMA_MODEL", MODEL_NAME)
     TIMEOUT: float = float(os.getenv("TIMEOUT", "120.0"))
     
     BASE_DIR: Path = Path(__file__).resolve().parent.parent
